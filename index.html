@@ -175,6 +175,19 @@ label.tick input{width:auto;margin-top:.2rem;flex:0 0 auto}
 .evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.75rem}
 .ev{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;overflow:hidden;cursor:pointer;padding:0;font:inherit;color:inherit}
 .ev:hover{border-color:var(--wine)}
+/* evento sold out: striscia rossa «Sold out» (senza grigio né titolo barrato) e lista d'attesa */
+.evso{position:relative;overflow:hidden}
+dialog.evsod{overflow:hidden}
+.evso>.rib,.evsod>.rib{position:absolute;z-index:3;top:1.3rem;left:-3.4rem;width:12rem;transform:rotate(-35deg);background:#B3261E;color:#fff;text-align:center;font:600 .74rem/2 var(--sans,inherit);letter-spacing:.2em;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none}
+.pill.so-pill,.cd .tag.so{background:#B3261E;color:#fff;border-radius:4px;padding:0 .3rem}
+.cd.soldout{border:1px solid #B3261E;background:transparent;cursor:pointer}
+.cd.soldout .n{color:#B3261E}
+.btn.so-btn{background:#B3261E;border-color:#B3261E;color:#fff}
+.wl-note{border-left:3px solid #B3261E;padding:.3rem 0 .3rem .8rem;margin:0}
+.wl-box{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin:.4rem 0 .2rem;background:var(--card);flex-basis:100%}
+.wl-row{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.wl-row:last-child{border-bottom:0}
+.wl-row.done{opacity:.55}
 /* evento cancellato: striscia rossa in diagonale sull'angolo */
 .evx{position:relative;overflow:hidden}
 dialog.evxd{overflow:hidden}
@@ -756,6 +769,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
             <span class="small muted" style="flex-basis:100%">Apri le prenotazioni dal sito in questo giorno, anche se di solito è chiuso:</span>
             <label style="flex:0 1 auto;flex-direction:row;align-items:center;gap:.5rem"><input type="checkbox" id="e-open-l" style="width:auto">A pranzo (12:00–15:00)</label>
             <label style="flex:0 1 auto;flex-direction:row;align-items:center;gap:.5rem"><input type="checkbox" id="e-open-d" style="width:auto">A cena (19:00–21:30, senza minimo di ospiti)</label>
+            <label style="flex:0 1 100%;flex-direction:row;align-items:center;gap:.5rem;color:#B3261E;font-weight:500"><input type="checkbox" id="e-so" style="width:auto">Sold out (striscia rossa «Sold out», le prenotazioni dal sito si fermano e si apre la lista d'attesa)</label>
             <label style="flex:0 1 100%;flex-direction:row;align-items:center;gap:.5rem;color:#B3261E;font-weight:500"><input type="checkbox" id="e-canc" style="width:auto">Evento cancellato (striscia rossa «Cancellato» sul sito, niente prenotazioni dall'evento)</label>
             <label>Prezzo (facoltativo)<input id="e-price" placeholder="45 € a persona, vini inclusi"></label>
           </div>
@@ -850,7 +864,8 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
     <h2 id="evd-title"></h2>
     <p class="small" id="evd-price"></p>
     <p class="desc" id="evd-desc"></p>
-    <div class="row"><a class="btn" id="evd-link" target="_blank" rel="noopener">Pagina dell'evento</a><button class="btn ghost" type="button" id="evd-close">Chiudi</button></div>
+    <p class="small wl-note" id="evd-so" hidden></p>
+    <div class="row"><button class="btn so-btn" type="button" id="evd-wait" hidden></button><a class="btn" id="evd-link" target="_blank" rel="noopener">Pagina dell'evento</a><button class="btn ghost" type="button" id="evd-close">Chiudi</button></div>
   </div>
 </dialog>
 
@@ -1341,6 +1356,11 @@ function slotsFor(dateStr){
   return out.sort();
 }
 function svcOf(time){return mins(time)>=DINNER_FROM?"dinner":"lunch"}
+/* sold out (spunta dello staff): l'evento chiude ai clienti il suo servizio. Tutto il giorno = pranzo e cena; altrimenti il pranzo o la cena
+   che apre, più quello della sua ora. Stessa regola di waitlist.php sul server */
+function evServices(e){if(e.allDay)return ["lunch","dinner"];var s=[];if(e.openLunch)s.push("lunch");if(e.openDinner)s.push("dinner");if(/^\d{2}:\d{2}$/.test(e.time||""))s.push(svcOf(e.time));return s.length?s:["lunch","dinner"]}
+function evSoldOut(e){return !!(e&&e.soldOut&&!e.cancelled)}
+function soldOutEv(dateStr,time){return S.events.filter(function(e){return e.date===dateStr&&evSoldOut(e)&&(!time||evServices(e).indexOf(svcOf(time))>=0)})[0]||null}
 function active(b){return b.status!=="cancelled"}
 function dayBookings(dateStr){return S.bookings.filter(function(b){return b.date===dateStr&&active(b)})}
 function guests(dateStr,svc){return dayBookings(dateStr).filter(function(b){return svcOf(b.time)===svc}).reduce(function(a,b){return a+(+b.party||0)},0)}
@@ -1400,6 +1420,7 @@ function check(dateStr,time,party,now){
   if(!slots.length){r.reason="closed_day";addAlternatives(r,now);return r}
   if(!time||slots.indexOf(time)<0){var n=nearestSlot(dateStr,time||"20:00");r.reason="not_a_slot";r.alternatives.push({date:dateStr,time:n,why:"nearest_time"});addAlternatives(r,now);return r}
   if(at(dateStr,time)<now){r.reason="time_passed";addAlternatives(r,now);return r}
+  var so=S.view==="staff"?null:soldOutEv(dateStr,time);if(so){r.reason="sold_out";r.soldOut=so;addAlternatives(r,now);return r}
   var left=capFor(dateStr)-seatsUsedAt(dateStr,time);r.seatsLeft=left;r.fullPct=fullPct(dateStr,time);
   if(left<party){r.reason="slot_full";addAlternatives(r,now);return r}
   if(r.service==="dinner"){
@@ -1445,6 +1466,7 @@ function evDeepLink(){
   if(!EV_DEEP.ev||S.view==="staff")return;var e=S.events.filter(function(x){return evSlug(x)===EV_DEEP.ev||x.id===EV_DEEP.ev})[0];EV_DEEP.ev="";if(!e)return;
   var sel=el("lang");if(sel&&/^(it|en|de|sl|nl)$/.test(EV_DEEP.lang)&&sel.value!==EV_DEEP.lang&&!/[?&]embed=1(&|$)/.test(location.search)){sel.value=EV_DEEP.lang;sel.dispatchEvent(new Event("change"))}
   S.selDate=e.date;el("f-date").value=e.date;var d=parseD(e.date);S.calMonth=new Date(d.getFullYear(),d.getMonth(),1);fillTimes();renderCal();renderSlots();
+  if(evSoldOut(e)){showWaitlist(e);return}
   var f=el("f-date");try{(f.closest("section,.card,form")||f).scrollIntoView({behavior:"smooth",block:"start"})}catch(_){}
 }
 function applyOverrides(q){var o={};q.docs.forEach(function(d){var x=d.data()||{};if(x.state)o[d.id]=x.state});S.overrides=o;render()}
@@ -1480,7 +1502,7 @@ async function boot(){
   claude.use("permissions").then(function(x){perms=x}).catch(function(){});
   claude.use("user").then(async function(u){user=u;if(!user)return;
     try{S.me=await user.id()}catch(e){}try{S.canEditRules=await user.canEdit()}catch(e){}
-    if(S.canEditRules&&db){try{db.collection("blacklist").limit(1000).onSnapshot(applyBlacklist,function(){})}catch(e){}}
+    if(S.canEditRules&&db){try{db.collection("blacklist").limit(1000).onSnapshot(applyBlacklist,function(){})}catch(e){}try{db.collection("waitlist").limit(2000).onSnapshot(applyWaitlist,function(){})}catch(e){}}
     el("s-save").disabled=!S.canEditRules;el("s-ro").hidden=S.canEditRules;botUI();render()});
 }
 function noCaps(){aiUI()}
@@ -1525,6 +1547,7 @@ function eventsText(){
   var ev=S.events.slice(0,12);if(!ev.length)return "";
   return "Upcoming special events (a listed opening overrides the normal closed days):\n"+ev.map(function(e){
     var o=e.cancelled?"":[e.openLunch?"lunch 12:00-15:00":"",e.openDinner?"dinner 19:00-21:30":""].filter(Boolean).join(" and ");
+    if(evSoldOut(e))return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+(e.allDay?", all day":e.time?", from "+e.time:"")+". SOLD OUT: no more bookings for this event; invite the guest to join the waiting list (button «"+wt("join")+"» on the event or on that day in the calendar). Never promise a place.";
     if(e.cancelled)return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+". CANCELLED: this event will not take place, do not offer it; follow the normal opening days.";
     return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+(e.allDay?", all day":e.time?", from "+e.time:"")+(e.price?", "+e.price:"")+(o?". OPEN for table bookings: "+o:". Book via the event page")+(e.link?" ("+e.link+")":"");
   }).join("\n")+"\n";
@@ -1590,6 +1613,13 @@ function showProposal(c){
     h("div",{class:"big",text:fmtDay(c.date,true)+(c.time?" · "+c.time:"")+" · "+c.party+" "+t("people")})
   ]);
   box.append(head);
+  if(!c.ok&&c.reason==="sold_out"){
+    box.append(h("p",{},[h("span",{class:"pill so-pill",text:"Sold out"})," ",evTitle(c.soldOut)]));
+    box.append(h("p",{class:"small",text:wt("soText")}));
+    box.append(h("div",{class:"row"},[h("button",{class:"btn so-btn",type:"button",text:wt("join"),onclick:function(){showWaitlist(c.soldOut)}})]));
+    box.append(altButtons(c.alternatives,c.party));
+    return;
+  }
   if(!c.ok){
     var why={slot_full:t("notAvail"),evening_not_available:t("notAvail"),dinner_not_running:t("notAvail"),closed_day:t("closed"),time_passed:t("notAvail"),not_a_slot:t("notAvail"),past_date:t("notAvail")}[c.reason]||t("notAvail");
     box.append(h("p",{},[h("span",{class:"pill s-closed",text:why})]));
@@ -1650,7 +1680,7 @@ async function book(c){
     if(S.view==="guest")try{if(window.dvorConversione)dvorConversione({persone:c.party,evento:bk.eventTitle})}catch(_){}
   }catch(e){
     /* someone else took the last seats a moment ago: reload and offer the alternatives */
-    if(e&&e.code==="slot_full"){if(window.reloadData)await reloadData();showProposal(check(c.date,c.time,c.party));return}
+    if(e&&(e.code==="slot_full"||e.code==="sold_out")){if(window.reloadData)await reloadData();showProposal(check(c.date,c.time,c.party));return}
     el("b-msg").textContent=t("errSave");el("b-go").disabled=false}
 }
 /* hesitation: many changes, idle on the form, or the pointer leaving the page */
@@ -2351,7 +2381,7 @@ function dayInfo(d,party){
   var now=new Date(),maxLeft=0;
   info.peak=0;sl.forEach(function(tm){var fp=fullPct(d,tm);if(fp>info.peak)info.peak=fp});
   sl.forEach(function(tm){var c=checkNoAlt(d,tm,party,now);if(c.ok){info.ok.push(c);if(c.discount)info.promo=true;if(c.seatsLeft>maxLeft)maxLeft=c.seatsLeft}});
-  if(!info.ok.length)info.state="full";
+  if(!info.ok.length)info.state=soldOutEv(d)?"soldout":"full";
   else if(maxLeft-party<10)info.few=true;
   return info;
 }
@@ -2377,12 +2407,13 @@ function renderCal(){
     if(inf.events.length)kids.push(h("span",{class:"tag ev-dot",text:(liveEv.length?"✦ ":"✕ ")+evTitle(liveEv[0]||inf.events[0])+(liveEv.length?"":" · "+(EVX[S.lang]||EVX.it))}));
     if(inf.state==="closed"&&!liveEv.length)kids.push(h("span",{class:"tag",text:t("closed")}));
     if(inf.state==="full")kids.push(h("span",{class:"tag long",text:t("notAvail")}));
+    if(inf.state==="soldout"||(inf.state!=="past"&&soldOutEv(d)))kids.push(h("span",{class:"tag so",text:"Sold out"}));
     if(inf.state==="open"&&inf.promo)kids.push(h("span",{class:"tag promo",text:"−"+S.settings.discountPct+"%"}));
     if(inf.state==="open"&&inf.few)kids.push(h("span",{class:"tag few long",text:t("lastSeats")}));
     else if(inf.state==="open"&&showFull(inf.peak))kids.push(h("span",{class:"tag few long",text:t("fullShort",{p:inf.peak})}));
     if(inf.state==="open"&&showFull(inf.peak))kids.push(h("span",{class:"dbar","aria-hidden":"true"},[h("i",{style:heatStyle(inf.peak)})]));
     var clickable=inf.state==="open"||inf.events.length>0&&inf.state!=="past";
-    var lab=fmtDay(d,true)+" · "+(inf.events.length?evTitle(inf.events[0])+" · ":"")+(inf.state==="open"?t("available"):inf.state==="closed"?t("closed"):t("notAvail"));
+    var lab=fmtDay(d,true)+" · "+(inf.events.length?evTitle(inf.events[0])+" · ":"")+(inf.state==="open"?t("available"):inf.state==="closed"?t("closed"):inf.state==="soldout"?"Sold out":t("notAvail"));
     var cell=h("button",{class:cls,type:"button","aria-label":lab},kids);
     if(!clickable)cell.disabled=true;
     (function(d,inf){cell.addEventListener("click",function(){
@@ -2406,7 +2437,9 @@ function renderSlots(){
   var d=S.selDate;if(!d||d<today()){box.hidden=true;return}
   var party=Math.max(1,+el("f-party").value||2),inf=dayInfo(d,party);
   box.hidden=false;box.append(h("div",{class:"caps",text:t("pickTime")+" · "+fmtDay(d,true)}));
-  if(!inf.ok.length){box.append(h("p",{class:"small muted",text:inf.state==="closed"?t("closed"):t("noTimes")}));return}
+  var soE=soldOutEv(d);
+  if(soE)box.append(h("div",{class:"stack"},[h("p",{class:"small wl-note"},[h("strong",{text:"Sold out · "+evTitle(soE)+". "}),wt("soText")]),h("div",{class:"row"},[h("button",{class:"btn so-btn",type:"button",text:wt("join"),onclick:function(){showWaitlist(soE)}})])]));
+  if(!inf.ok.length){if(!soE)box.append(h("p",{class:"small muted",text:inf.state==="closed"?t("closed"):t("noTimes")}));return}
   var rp=recentProof();box.append(h("p",{class:"small urg",text:"● "+t("limited")+(rp?" · "+rp:"")}));
   ["lunch","dinner"].forEach(function(sv){
     var list=inf.ok.filter(function(c){return c.service===sv});if(!list.length)return;
@@ -2438,12 +2471,14 @@ function renderEvents(){
   el("g-events").hidden=!S.events.length;
   S.events.forEach(function(e){
     var pic=h("div",{class:"pic"});evPic(e,pic);
-    wrap.append(h("button",{class:"ev"+(e.cancelled?" evx":""),type:"button",onclick:function(){openEvent(e)}},[e.cancelled?evRib():null,pic,h("div",{class:"body"},[h("span",{class:"when",text:evWhen(e)+(e.cancelled?" · "+(EVX[S.lang]||EVX.it):"")}),h("span",{class:"ttl",text:evTitle(e)}),evSum(e)?h("span",{class:"sum",text:evSum(e)}):null])]));
+    var so=evSoldOut(e);
+    wrap.append(h("button",{class:"ev"+(e.cancelled?" evx":"")+(so?" evso":""),type:"button",onclick:function(){openEvent(e)}},[e.cancelled?evRib():so?h("span",{class:"rib",text:"Sold out"}):null,pic,h("div",{class:"body"},[h("span",{class:"when",text:evWhen(e)+(e.cancelled?" · "+(EVX[S.lang]||EVX.it):so?" · Sold out":"")}),h("span",{class:"ttl",text:evTitle(e)}),evSum(e)?h("span",{class:"sum",text:evSum(e)}):null])]));
   });
 }
 function openEvent(e){
   var d=el("evdlg");evCarousel(e,el("evd-pic"));
-  d.classList.toggle("evxd",!!e.cancelled);var ob=d.querySelector(":scope>.rib");if(ob)ob.remove();if(e.cancelled)d.prepend(evRib());
+  var so=evSoldOut(e);d.classList.toggle("evxd",!!e.cancelled);d.classList.toggle("evsod",so);var ob=d.querySelector(":scope>.rib");if(ob)ob.remove();if(e.cancelled)d.prepend(evRib());else if(so)d.prepend(h("span",{class:"rib",text:"Sold out"}));
+  el("evd-so").hidden=el("evd-wait").hidden=!so||e.date<today();el("evd-so").textContent=wt("soText");el("evd-wait").textContent=wt("join");el("evd-wait").onclick=function(){d.close();showWaitlist(e)};
   el("evd-when").textContent=evWhen(e);el("evd-title").textContent=evTitle(e);
   el("evd-price").textContent=e.price||"";el("evd-price").hidden=!e.price;
   el("evd-desc").textContent=evDesc(e);
@@ -2451,19 +2486,135 @@ function openEvent(e){
   if(d.showModal)d.showModal();else d.setAttribute("open","");
 }
 el("evd-close").addEventListener("click",function(){el("evdlg").close()});
+
+/* ---------- lista d'attesa (evento sold out) ---------- */
+var WLT={
+  it:{join:"Iscriviti alla lista d'attesa",title:"Lista d'attesa",soText:"I posti per questo evento sono esauriti. Lasciaci i tuoi dati: se qualcuno disdice ti contattiamo noi, in ordine di iscrizione.",send:"Mettimi in lista d'attesa",
+    ok:"Sei in lista d'attesa, posizione {n}. Ti abbiamo mandato un'email di conferma a {e}: se si libera un posto ti contattiamo noi.",again:"Eri già in lista d'attesa: abbiamo aggiornato i tuoi dati (posizione {n}).",
+    err:"Iscrizione non riuscita: riprova o chiamaci al +39 0481 090740.",open:"Per questo evento si può di nuovo prenotare: scegli l'orario qui sopra.",people:"Persone"},
+  en:{join:"Join the waiting list",title:"Waiting list",soText:"This event is fully booked. Leave us your details: if someone cancels, we will contact you, in the order people joined.",send:"Put me on the waiting list",
+    ok:"You are on the waiting list, position {n}. We have sent a confirmation to {e}: if a place frees up, we will contact you.",again:"You were already on the waiting list: we have updated your details (position {n}).",
+    err:"Could not add you to the list: please try again or call us on +39 0481 090740.",open:"Bookings for this event are open again: pick a time above.",people:"Guests"},
+  de:{join:"Auf die Warteliste",title:"Warteliste",soText:"Diese Veranstaltung ist ausgebucht. Hinterlassen Sie uns Ihre Daten: Wenn jemand absagt, melden wir uns, in der Reihenfolge der Anmeldung.",send:"Auf die Warteliste setzen",
+    ok:"Sie stehen auf der Warteliste, Platz {n}. Wir haben eine Bestätigung an {e} geschickt: Wird ein Platz frei, melden wir uns.",again:"Sie standen schon auf der Warteliste: Ihre Daten sind aktualisiert (Platz {n}).",
+    err:"Anmeldung fehlgeschlagen: bitte erneut versuchen oder +39 0481 090740 anrufen.",open:"Für diese Veranstaltung kann wieder reserviert werden: wählen Sie oben eine Uhrzeit.",people:"Personen"},
+  sl:{join:"Na čakalno listo",title:"Čakalna lista",soText:"Ta dogodek je razprodan. Pustite nam svoje podatke: če kdo odpove, vas pokličemo po vrstnem redu prijav.",send:"Uvrsti me na čakalno listo",
+    ok:"Ste na čakalni listi, mesto {n}. Potrditev smo poslali na {e}: če se sprosti mesto, vas pokličemo.",again:"Na čakalni listi ste že bili: posodobili smo vaše podatke (mesto {n}).",
+    err:"Prijava ni uspela: poskusite znova ali pokličite +39 0481 090740.",open:"Za ta dogodek so rezervacije spet odprte: zgoraj izberite uro.",people:"Osebe"},
+  nl:{join:"Op de wachtlijst",title:"Wachtlijst",soText:"Dit evenement is uitverkocht. Laat je gegevens achter: als iemand annuleert, nemen we contact met je op, in volgorde van inschrijving.",send:"Zet me op de wachtlijst",
+    ok:"Je staat op de wachtlijst, plaats {n}. We hebben een bevestiging gestuurd naar {e}: komt er een plaats vrij, dan nemen we contact op.",again:"Je stond al op de wachtlijst: we hebben je gegevens bijgewerkt (plaats {n}).",
+    err:"Inschrijven is niet gelukt: probeer het opnieuw of bel +39 0481 090740.",open:"Voor dit evenement kun je weer reserveren: kies hierboven een tijd.",people:"Personen"}};
+function wt(k,v){var s=(WLT[S.lang]||WLT.it)[k]||WLT.it[k]||k;if(v)for(var x in v)s=s.split("{"+x+"}").join(v[x]);return s}
+function showWaitlist(e){
+  var box=el("proposal");box.textContent="";box.hidden=false;S.proposal=null;clearTimeout(S.idleT);el("nudge").hidden=true;
+  box.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:wt("title")}),h("div",{class:"big",text:evTitle(e)}),h("div",{class:"small",text:evWhen(e)})]));
+  box.append(h("p",{},[h("span",{class:"pill so-pill",text:"Sold out"})]));
+  box.append(h("p",{class:"small",text:wt("soText")}));
+  box.append(h("div",{class:"row"},[
+    h("label",{},[t("name"),h("input",{id:"w-name",autocomplete:"name"})]),
+    h("label",{},[t("phone"),h("input",{id:"w-phone",type:"tel",autocomplete:"tel"})]),
+    h("label",{},[t("email"),h("input",{id:"w-email",type:"email",autocomplete:"email"})]),
+    h("label",{},[wt("people"),h("input",{id:"w-party",type:"number",min:"1",max:"20",value:String(Math.max(1,+el("f-party").value||2))})])
+  ]));
+  box.append(h("label",{},[t("notes"),h("textarea",{id:"w-notes"})]));
+  var msg=h("p",{class:"small",id:"w-msg","aria-live":"polite"});
+  box.append(h("div",{class:"row"},[h("button",{class:"btn so-btn",type:"button",id:"w-go",text:wt("send"),onclick:function(){joinWaitlist(e)}}),msg]));
+  try{box.scrollIntoView({behavior:"smooth",block:"start"})}catch(_){}
+}
+async function joinWaitlist(e){
+  var name=el("w-name").value.trim(),phone=el("w-phone").value.trim(),email=el("w-email").value.trim(),party=Math.max(1,Math.min(20,Math.round(+el("w-party").value||1)));
+  if(!name||!phone||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){el("w-msg").textContent=t("errName");return}
+  if(!window.DVOR_CALL){el("w-msg").textContent=wt("err");return}
+  el("w-go").disabled=true;el("w-msg").textContent="…";
+  try{
+    var r=await DVOR_CALL({op:"waitlist_join",event:evSlug(e),name:name,phone:phone,email:email,party:party,notes:el("w-notes").value.trim(),lang:S.lang});
+    var box=el("proposal");box.textContent="";
+    box.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:"✓ "+wt("title")}),h("div",{class:"big",text:evTitle(e)}),h("div",{class:"small",text:evWhen(e)})]),
+      h("p",{text:wt(r.again?"again":"ok",{n:r.position||"",e:email})}));
+  }catch(x){
+    if(x&&x.code==="not_sold_out"){if(window.reloadData)await reloadData();el("w-msg").textContent=wt("open");return}
+    el("w-msg").textContent=(x&&x.code==="bad_request")?t("errName"):wt("err");el("w-go").disabled=false}
+}
+/* staff: la lista d'attesa di ogni evento sold out, sotto l'evento in ⚙ Eventi */
+function applyWaitlist(q){S.waitlist=q.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id})}).sort(function(a,b){return String(a.createdAt||"").localeCompare(String(b.createdAt||""))});render()}
+/* in lista: chi aspetta, chi è stato chiamato e chi ha ricevuto «si sono liberati dei posti» ma non ha ancora un tavolo */
+function wlLive(w){return !w.status||w.status==="waiting"||w.status==="contacted"||w.status==="notified"}
+function wlOf(e,all){return (S.waitlist||[]).filter(function(w){return w.eventId===e.id&&(all||wlLive(w))})}
+var WL_ST={waiting:"In attesa",contacted:"Contattato",booked:"Ha il posto",notified:"Avvisato: prenotazioni riaperte"};
+function wlPanel(e){
+  var all=wlOf(e,true),box=h("div",{class:"wl-box"});
+  box.append(h("div",{class:"small muted",text:all.length?"In ordine di iscrizione. «Dai il posto» crea la prenotazione e il cliente riceve l'email di conferma.":"Nessuno in lista d'attesa per ora."}));
+  var n=0;
+  all.forEach(function(w){var st=w.status||"waiting",live=wlLive(w);if(live)n++;
+    box.append(h("div",{class:"wl-row"+(live?"":" done")},[
+      h("div",{},[h("div",{},[h("strong",{text:(live?n+". ":"")+(w.name||"")})," · "+(w.party||1)+" pers. · ",h("span",{class:"small muted",text:WL_ST[st]||st})]),
+        h("div",{class:"small"},[w.phone?h("a",{href:"tel:"+String(w.phone).replace(/[^\d+]/g,""),text:w.phone}):null,w.phone&&w.email?" · ":null,w.email?h("a",{href:"mailto:"+w.email,text:w.email}):null]),
+        w.notes?h("div",{class:"small muted",text:"Note: "+w.notes}):null,
+        h("div",{class:"small muted",text:"Iscritto il "+(w.createdAt?new Date(w.createdAt).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"")})]),
+      h("div",{class:"row",style:"gap:.4rem"},[
+        st!=="booked"?h("button",{class:"btn small",type:"button",text:"Dai il posto",onclick:function(){wlGive(e,w)}}):null,
+        st==="waiting"||st==="notified"?h("button",{class:"btn ghost small",type:"button",text:"Contattato",title:"Segna che l'hai chiamato (resta in lista)",onclick:function(){wlSet(w,{status:"contacted"})}}):null,
+        st==="contacted"?h("button",{class:"btn ghost small",type:"button",text:"Rimetti in attesa",onclick:function(){wlSet(w,{status:"waiting"})}}):null,
+        h("button",{class:"btn ghost small",type:"button",text:"Togli",onclick:function(){var b=this;if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Confermi?";return}db.doc("waitlist/"+w.id).delete().then(function(){if(window.reloadData)reloadData()})}})
+      ])]));
+  });
+  if(!evSoldOut(e)&&wlOf(e).length)box.append(h("div",{class:"row",style:"margin-top:.5rem"},[h("button",{class:"btn small so-btn",type:"button",style:"background:#B3261E;border-color:#B3261E;color:#fff",text:"✉ Avvisa la lista ("+wlOf(e).length+")",title:"Manda a chi è in attesa l'email «si sono liberati dei posti» con il link per prenotare",onclick:function(){wlNotify(e,this)}})]));
+  return box;
+}
+async function wlSet(w,f){try{await db.doc("waitlist/"+w.id).update(f);if(window.reloadData)reloadData()}catch(x){el("ev-list-msg").textContent="Non salvato: "+(x&&(x.message||x.code)||"errore")}}
+async function wlNotify(e,btn){
+  if(btn.dataset.sure!=="1"){btn.dataset.sure="1";btn.textContent="Confermi? Mando l'email a "+wlOf(e).length;return}
+  btn.disabled=true;
+  try{var r=await DVOR_CALL({op:"waitlist_notify",event:e.id});el("ev-list-msg").textContent="Email «si sono liberati dei posti» mandata a "+r.sent+(r.failed?" ("+r.failed+" non partite: controlla gli indirizzi)":"")+".";if(window.reloadData)reloadData()}
+  catch(x){el("ev-list-msg").textContent="Non inviato: "+(x&&(x.message||x.code)||"errore");btn.disabled=false}
+}
+/* «Dai il posto»: prenotazione presa dallo staff (passa anche se l'evento è sold out) e email di conferma al cliente */
+function wlGive(e,w){
+  var d=el("wldlg");if(!d){d=h("dialog",{id:"wldlg"});document.body.append(d)}
+  d.textContent="";var svc=evServices(e),times=slotsFor(e.date).filter(function(x){return svc.indexOf(svcOf(x))>=0});
+  if(e.time&&!e.allDay&&times.indexOf(e.time)<0)times.unshift(e.time);if(!times.length)times=[e.time||"20:00"];
+  var sel=h("select",{id:"wl-time"});times.forEach(function(x){sel.append(h("option",{value:x,text:x}))});if(e.time&&!e.allDay)sel.value=e.time;
+  var msg=h("p",{class:"small","aria-live":"polite"});
+  d.append(h("div",{class:"stack",style:"padding:1rem;max-width:26rem"},[
+    h("h3",{text:"Dai il posto a "+(w.name||"")}),h("div",{class:"small muted",text:(e.title_it||"")+" · "+evWhen(e)}),
+    h("div",{class:"row"},[h("label",{},["Ora",sel]),h("label",{},["Persone",h("input",{id:"wl-party",type:"number",min:"1",max:"74",value:String(w.party||1)})])]),
+    h("label",{class:"tick"},[h("input",{type:"checkbox",id:"wl-mail",checked:"checked"}),h("span",{text:"Manda l'email di conferma a "+(w.email||"—")})]),
+    h("div",{class:"row"},[h("button",{class:"btn",type:"button",text:"Crea la prenotazione",onclick:async function(){
+      var b=this;b.disabled=true;msg.textContent="Salvo…";
+      try{await db.collection("bookings").add({date:e.date,time:el("wl-time").value,party:Math.max(1,+el("wl-party").value||1),name:w.name||"",phone:w.phone||"",email:w.email||"",lang:w.lang||"it",eventTitle:e.title_it||"",
+          notes:("Dalla lista d'attesa"+(w.notes?". "+w.notes:"")).slice(0,1000),source:"phone",status:"active",createdAt:new Date().toISOString(),sendMail:el("wl-mail").checked});
+        await db.doc("waitlist/"+w.id).update({status:"booked",bookedAt:new Date().toISOString()});
+        d.close();el("ev-list-msg").textContent="Prenotazione creata per "+(w.name||"")+(el("wl-mail").checked&&w.email?": il cliente riceve l'email di conferma.":".");if(window.reloadData)reloadData();
+      }catch(x){msg.textContent="Non salvato: "+(x&&(x.message||x.code)||"errore");b.disabled=false}}}),
+      h("button",{class:"btn ghost",type:"button",text:"Chiudi",onclick:function(){d.close()}})]),msg]));
+  if(d.showModal)d.showModal();else d.setAttribute("open","");
+}
+async function toggleSoldOut(e,on,btn){
+  if(!db)return;btn.disabled=true;
+  var v=Object.assign({},e);delete v.id;v.soldOut=!!on;
+  try{await db.doc("events/"+e.id).set(v);S.wlOpen=on?e.id:S.wlOpen;
+    var n=wlOf(e).length;
+    el("ev-list-msg").textContent=on?"Sold out: sul sito compare la striscia rossa «Sold out» entro un minuto, le prenotazioni dal sito si fermano e i clienti possono iscriversi alla lista d'attesa. Tu puoi sempre aggiungere tavoli a mano.":"Prenotazioni riaperte."+(n?" In lista d'attesa ci sono "+n+" persone: con «✉ Avvisa la lista» ricevono l'email con il link per prenotare.":"");
+    if(window.reloadData)reloadData();
+  }catch(x){el("ev-list-msg").textContent="Non salvato: "+(x&&(x.message||x.code)||"errore");btn.disabled=false}
+}
 el("evdlg").addEventListener("click",function(ev){if(ev.target===this)this.close()});
 function renderEvAdmin(){
   var box=el("ev-list");box.textContent="";
   if(!S.events.length){box.append(h("p",{class:"muted small",text:"Nessun evento in programma. Aggiungi il primo con il modulo qui sotto."}));return}
   S.events.forEach(function(e){
     box.append(h("div",{class:"evrow"},[
-      h("div",{},[h("div",{class:"small muted",text:evWhen(e)}),h("div",{},[e.cancelled?h("span",{class:"pill evc-pill",text:"Cancellato"}):null,e.cancelled?" ":null,e.title_it||""]),!e.cancelled&&(e.openLunch||e.openDinner)?h("div",{class:"small",text:"Prenotabile dal sito: "+[e.openLunch?"pranzo":"",e.openDinner?"cena":""].filter(Boolean).join(" e ")}):null,evLinkRow(e)]),
+      h("div",{},[h("div",{class:"small muted",text:evWhen(e)}),h("div",{},[e.cancelled?h("span",{class:"pill evc-pill",text:"Cancellato"}):evSoldOut(e)?h("span",{class:"pill so-pill",text:"Sold out"}):null,e.cancelled||evSoldOut(e)?" ":null,e.title_it||""]),!e.cancelled&&(e.openLunch||e.openDinner)?h("div",{class:"small",text:"Prenotabile dal sito: "+[e.openLunch?"pranzo":"",e.openDinner?"cena":""].filter(Boolean).join(" e ")}):null,evLinkRow(e)]),
       h("div",{class:"row"},[
         h("button",{class:"btn ghost small",type:"button",text:"Modifica",onclick:function(){editEvent(e)}}),
+        e.cancelled?null:evSoldOut(e)?h("button",{class:"btn ghost small",type:"button",text:"Togli sold out",title:"Riapre le prenotazioni dal sito e toglie la striscia «Sold out»",onclick:function(){toggleSoldOut(e,false,this)}})
+          :h("button",{class:"btn small so-btn",type:"button",style:"background:#B3261E;border-color:#B3261E;color:#fff",text:"Sold out",title:"Striscia rossa «Sold out» sul sito: le prenotazioni dal sito si fermano e si apre la lista d'attesa",onclick:function(){toggleSoldOut(e,true,this)}}),
+        e.cancelled?null:h("button",{class:"btn ghost small",type:"button","aria-expanded":String(S.wlOpen===e.id),text:"Lista d'attesa ("+wlOf(e).length+")",onclick:function(){S.wlOpen=S.wlOpen===e.id?"":e.id;renderEvAdmin()}}),
         e.cancelled?h("button",{class:"btn ghost small",type:"button",text:"Ripristina evento",title:"Toglie la striscia «Cancellato». Riapri pranzo o cena con Modifica, se servono.",onclick:function(){cancelEvent(e,false,this)}})
           :h("button",{class:"btn ghost small",type:"button",style:"color:#B3261E;border-color:#B3261E",text:"Annulla evento",title:"Striscia rossa «Cancellato» sul sito e niente più prenotazioni per questo evento",onclick:function(){cancelEvent(e,true,this)}}),
         h("button",{class:"btn ghost small",type:"button",text:"Elimina",onclick:function(){delEvent(e,this)}})
-      ])
+      ]),
+      S.wlOpen===e.id&&!e.cancelled?wlPanel(e):null
     ]));
   });
 }
@@ -2480,7 +2631,7 @@ function evLinkRow(e){
 }
 function editEvent(e){
   S.editEv=e;el("ev-form-title").textContent="Modifica evento";el("e-cancel").hidden=false;
-  el("e-title-it").value=e.title_it||"";el("e-title-en").value=e.title_en||"";el("e-date").value=e.date||"";el("e-time").value=e.allDay?"":(e.time||"");el("e-allday").checked=!!e.allDay;el("e-open-l").checked=!!e.openLunch;el("e-open-d").checked=!!e.openDinner;el("e-canc").checked=!!e.cancelled;el("e-time").disabled=!!e.allDay;
+  el("e-title-it").value=e.title_it||"";el("e-title-en").value=e.title_en||"";el("e-date").value=e.date||"";el("e-time").value=e.allDay?"":(e.time||"");el("e-allday").checked=!!e.allDay;el("e-open-l").checked=!!e.openLunch;el("e-open-d").checked=!!e.openDinner;el("e-canc").checked=!!e.cancelled;el("e-so").checked=!!e.soldOut;el("e-time").disabled=!!e.allDay;
   el("e-price").value=e.price||"";el("e-desc-it").value=e.desc_it||"";el("e-desc-en").value=e.desc_en||"";el("e-sum-it").value=e.summary_it||"";el("e-sum-en").value=e.summary_en||"";evSumN();el("e-link").value=e.link||"";el("e-img").value="";S.evImgs=evImgs(e).map(function(id){return {id:id}});renderEvImgs();
   el("ev-form").scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -2520,7 +2671,7 @@ async function delEvent(e,btn){
 }
 el("ev-form").addEventListener("submit",async function(ev){
   ev.preventDefault();var m=el("e-msg");if(!db)return;
-  var v={title_it:el("e-title-it").value.trim(),title_en:el("e-title-en").value.trim(),date:el("e-date").value,allDay:el("e-allday").checked,openLunch:el("e-open-l").checked,openDinner:el("e-open-d").checked,cancelled:el("e-canc").checked,time:el("e-allday").checked?"":el("e-time").value,price:el("e-price").value.trim(),desc_it:el("e-desc-it").value.trim(),summary_it:el("e-sum-it").value.trim().slice(0,160),summary_en:el("e-sum-en").value.trim().slice(0,160),desc_en:el("e-desc-en").value.trim(),link:el("e-link").value.trim()};
+  var v={title_it:el("e-title-it").value.trim(),title_en:el("e-title-en").value.trim(),date:el("e-date").value,allDay:el("e-allday").checked,openLunch:el("e-open-l").checked,openDinner:el("e-open-d").checked,cancelled:el("e-canc").checked,soldOut:el("e-so").checked,time:el("e-allday").checked?"":el("e-time").value,price:el("e-price").value.trim(),desc_it:el("e-desc-it").value.trim(),summary_it:el("e-sum-it").value.trim().slice(0,160),summary_en:el("e-sum-en").value.trim().slice(0,160),desc_en:el("e-desc-en").value.trim(),link:el("e-link").value.trim()};
   if(!v.title_it||!v.date){m.textContent="Servono almeno titolo e data.";return}
   if(v.link&&!/^https:\/\//.test(v.link)){m.textContent="Il link deve iniziare con https://";return}
   el("e-save").disabled=true;m.textContent="Salvo…";

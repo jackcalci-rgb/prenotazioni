@@ -13,8 +13,8 @@ set_exception_handler(function (Throwable $e) {
   http_response_code(500); echo json_encode(['error' => ['code' => $e instanceof PDOException ? 'db_error' : 'server_error', 'message' => 'Errore del server, riprova tra poco']]);
 });
 
-const COLLS = ['bookings', 'events', 'overrides', 'settings', 'blacklist'];
-const STAFF_ONLY = ['blacklist']; // staff only, also for reading
+const COLLS = ['bookings', 'events', 'overrides', 'settings', 'blacklist', 'waitlist'];
+const STAFF_ONLY = ['blacklist', 'waitlist']; // staff only, also for reading
 const GUEST_FIELDS = ['date', 'time', 'party', 'status', 'createdAt', 'source'];
 const GUEST_UPDATABLE = ['status', 'cancelledAt', 'date', 'time', 'movedAt', 'retained', 'party', 'notes', 'menuCarta', 'menuTasting', 'pending', 'editedAt'];
 const GUEST_MAX_PARTY = 20; // same limit as the guest form; bigger tables go through the staff
@@ -28,6 +28,7 @@ function fail(string $code, string $msg, int $http = 400): void { out(['error' =
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/push.php';
 require_once __DIR__ . '/mailing.php';
+require_once __DIR__ . '/waitlist.php';
 function dataDir(): string { global $C; $d = $C['data_dir'] ?? (__DIR__ . '/data'); if (!is_dir($d)) mkdir($d, 0750, true); return $d; } // only for mail.log
 function db(): PDO {
   static $pdo = null; global $C;
@@ -752,6 +753,8 @@ switch ($op) {
       $b = cleanBooking($data, $staff); $b['createdBy'] = $cid;
       $manual = in_array($b['source'], ['phone', 'whatsapp', 'walkin'], true);
       if (!$manual) rateLimit('book', 12, 3600);
+      /* event marked «Sold out» by the staff: no more bookings from the site, the guest joins the waiting list instead */
+      if (!$manual && soldOutEvent($b['date'], $b['time'])) fail('sold_out', 'Questo evento è sold out: iscriviti alla lista d\'attesa', 409);
       $id = newId();
       /* guests are checked against the seats inside the transaction; the staff can always add a table by hand */
       $full = tx(function () use ($id, $b, $manual) {
@@ -804,11 +807,13 @@ switch ($op) {
       if (!$staff && ($new['status'] ?? '') !== 'cancelled' && ($moved || $back || $more)) {
         if ($new['date'] < date('Y-m-d') || strtotime($new['date'] . ' ' . $new['time']) < time()) return ['err' => 'bad_request'];
         if (seatsLeft($new['date'], $new['time'], $id) < (int)($new['party'] ?? 0)) return ['err' => 'slot_full'];
+        if (soldOutEvent((string)$new['date'], (string)$new['time'])) return ['err' => 'sold_out'];
       }
       putDoc('bookings', $id, $new);
       return ['old' => $old, 'new' => $new];
     });
     if (isset($res['err'])) {
+      if ($res['err'] === 'sold_out') fail('sold_out', 'Questo evento è sold out: iscriviti alla lista d\'attesa', 409);
       if ($res['err'] === 'slot_full') fail('slot_full', 'Non ci sono abbastanza posti a quell\'ora: scegli un altro orario', 409);
       if ($res['err'] === 'bad_request') fail('bad_request', 'Dati non validi: controlla data, ora e persone');
       if ($res['err'] === 'too_late') fail('too_late', 'Questa prenotazione non si può più modificare online: chiamaci al +39 0481 090740', 403);
@@ -821,6 +826,7 @@ switch ($op) {
     elseif (($b['status'] ?? '') !== 'cancelled' && $diff(['date', 'time'])) { $kind = 'moved'; $what = 'Prenotazione spostata'; }
     elseif (($b['status'] ?? '') !== 'cancelled' && $diff(['party', 'menuCarta', 'menuTasting', 'name', 'email'])) { $kind = 'mod'; $what = 'Prenotazione modificata'; }
     elseif (!$staff && $diff(['notes'])) $what = 'Note modificate'; // nothing for the guest's email, but the staff should know
+    if ($kind === 'canc') waitOnCancel($C, $b); // a place freed up on a sold-out event: the staff gets the waiting list
     if ($what !== '' && !$staff) { notifyStaff($C, $b, $what . ' dal cliente'); pushStaff($C, $b, ucfirst(str_replace('Prenotazione ', '', $what)), 'change'); }
     /* staff edits: the guest is told only when the staff asks for it (box in the edit window) */
     if ($kind !== '' && (!$staff || !array_key_exists('mail', $in) || !empty($in['mail']))) {
@@ -836,6 +842,13 @@ switch ($op) {
     if (!$staff) fail('not_granted', 'Solo staff', 403);
     delDoc($coll, $id);
     out(['ok' => true]);
+  }
+
+  /* ---------- sold-out events: waiting list ---------- */
+  case 'waitlist_join': waitJoin($C, $in);
+  case 'waitlist_notify': {
+    if (!$staff) fail('not_granted', 'Solo staff', 403);
+    waitNotifyAll($C, $in);
   }
 
   case 'resend': {

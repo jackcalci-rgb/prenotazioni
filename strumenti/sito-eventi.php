@@ -200,6 +200,49 @@ foreach ($sum as $file => $own) {
   echo "$name del sito: anteprima breve degli eventi\n";
 }
 
+/* eventi sold out (spunta «Sold out» nell'area staff): striscia rossa «Sold out» sulle schede di eventi.html e della home,
+   e il pulsante «Prenota» diventa «Lista d'attesa» (porta alla pagina di prenotazione, che apre il modulo della lista).
+   Va dopo la striscia «Cancellato», di cui usa lo stile. */
+$OCSS = <<<'EOS'
+<style id="evso-css">
+.evso{position:relative;overflow:hidden}
+.evso>.evrib{position:absolute;z-index:5;top:1.6rem;left:-3.8rem;width:14rem;transform:rotate(-35deg);background:#B3261E;color:#fff;text-align:center;font:500 .78rem/2.3 var(--sans,"Jost",Arial,sans-serif);letter-spacing:.28em;text-transform:uppercase;box-shadow:0 3px 12px rgba(0,0,0,.3);pointer-events:none}
+.evfeat.evso>.evrib{top:2.2rem;left:-4.4rem;width:18rem;font-size:.9rem;line-height:2.6}
+.btn.evsobtn,.btn.fill.evsobtn{background:#B3261E!important;border-color:#B3261E!important;color:#fff!important}
+@media (max-width:820px){.evfeat.evso>.evrib{top:1.5rem;left:-3.8rem;width:14rem;font-size:.78rem;line-height:2.3}}
+</style>
+</head>
+EOS;
+$OJS = <<<'EOS'
+var WLB={it:'Lista d\'attesa',en:'Join the waiting list',de:'Warteliste',sl:'Čakalna lista',nl:'Wachtlijst'};
+function sorib(){return el('span','evrib','Sold out')}
+function soBtn(a,r){if(!r.soldOut)return;a.textContent=WLB[L()]||WLB.it;a.className+=' evsobtn';a.href=a.href+(a.href.indexOf('?')<0?'?':'&')+'attesa=1'}
+function onLang(f){
+EOS;
+$ocommon = [['</head>', $OCSS, 1], ['function onLang(f){', $OJS, 1], ['if(p.cancelled)s.cancelled=1;', 'if(p.cancelled)s.cancelled=1;s.soldOut=!!p.soldOut&&!p.cancelled;', 1]];
+$so = [
+  $f => [
+    ["if(r.cancelled)c.appendChild(rib());c.id=", "if(r.cancelled)c.appendChild(rib());else if(r.soldOut&&!past){c.className+=' evso';c.appendChild(sorib())}c.id=", 1],
+    ["if(r.cancelled)f.appendChild(rib());f.id=", "if(r.cancelled)f.appendChild(rib());else if(r.soldOut){f.className+=' evso';f.appendChild(sorib())}f.id=", 1],
+    ["a.href=bookHref(r);a.target='_blank';a.rel='noopener';", "a.href=bookHref(r);a.target='_blank';a.rel='noopener';soBtn(a,r);", 2],
+  ],
+  dirname($f) . '/index.html' => [
+    ["if(r.cancelled)c.appendChild(rib());c.href=", "if(r.cancelled)c.appendChild(rib());else if(r.soldOut){c.className+=' evso';c.appendChild(sorib())}c.href=", 1],
+  ],
+];
+foreach ($so as $file => $own) {
+  $name = basename($file);
+  if (!is_file($file)) continue;
+  $s = (string)file_get_contents($file);
+  if (str_contains($s, 'id="evso-css"')) { echo "$name del sito: eventi sold out già pronti\n"; continue; }
+  if (!str_contains($s, 'id="evx-css"')) continue; // needs the «Cancellato» step above
+  $ok = true;
+  foreach (array_merge($ocommon, $own) as [$a, $b, $n]) { if (substr_count($s, $a) !== $n) { $ok = false; break; } $s = str_replace($a, $b, $s); }
+  if (!$ok) { fwrite(STDERR, "$name del sito: la pagina è cambiata e non so dove mettere la striscia «Sold out». Manda questo messaggio a Claude.\n"); continue; }
+  writeSite($file, $s, $bk);
+  echo "$name del sito: pronta per gli eventi sold out (striscia rossa e lista d'attesa)\n";
+}
+
 /* avviso a comparsa sul sito quando un evento è annullato: copia avviso-eventi.js e lo aggiunge alle pagine che hanno notice.js */
 $dir = dirname($f); $js = __DIR__ . '/sito/avviso-eventi.js'; $dst = $dir . '/avviso-eventi.js';
 if (is_file($js)) {
