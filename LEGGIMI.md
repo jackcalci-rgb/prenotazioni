@@ -22,6 +22,7 @@ Sistema di prenotazione tavoli di **prenota.osteriadvor.com**. Contiene la pagin
 | `strumenti/installa.sh` | Prima installazione sul VPS |
 | `strumenti/aggiorna.sh` | Scarica l'ultima versione da GitHub e attiva il cron dei promemoria |
 | `strumenti/sito-eventi.php` | Collega `eventi.html` del sito principale agli eventi dell'area staff, mette la striscia «Cancellato» sugli eventi annullati e aggiunge l'avviso a comparsa (lo lancia `aggiorna.sh`) |
+| `waitlist.php` | Eventi «Sold out» e lista d'attesa: blocco delle prenotazioni, iscrizioni, email e avvisi allo staff (usato da `api.php`) |
 | `strumenti/sito/avviso-eventi.js` | Avviso a comparsa sul sito principale quando un evento è annullato (copiato sul sito da `sito-eventi.php`) |
 | `strumenti/vai-live.php` | Cancella le prenotazioni di prova rimaste dai test e mette la copertina di San Martino (lo lancia `aggiorna.sh`) |
 | `strumenti/promemoria.php` | Manda i promemoria via email prima dell'arrivo (da cron) |
@@ -213,3 +214,18 @@ Area staff, ⚙ **Eventi**: accanto all'evento c'è **Annulla evento** (due clic
 - le prenotazioni già fatte per quel giorno restano: l'area staff dice quante sono, e si annullano dal Calendario (il cliente riceve l'email di annullamento).
 
 **Ripristina evento** toglie la striscia; pranzo e cena si riaprono da **Modifica**. Nel modulo c'è anche la casella «Evento cancellato».
+
+## Evento sold out e lista d'attesa
+
+Area staff, ⚙ **Eventi**: accanto all'evento c'è il pulsante rosso **Sold out** (c'è anche la casella nel modulo). Succede questo:
+
+- sull'evento compare la **striscia rossa «Sold out»**: nella pagina di prenotazione, nella pagina dell'evento (`evento.php`), su `eventi.html` e sulla home del sito;
+- i clienti **non possono più prenotare** il servizio dell'evento (la cena di una cena a tema, pranzo e cena se è «tutto il giorno»); il resto della giornata resta prenotabile. Lo staff può sempre aggiungere tavoli a mano;
+- al posto del modulo i clienti trovano **«Iscriviti alla lista d'attesa»**: nome, telefono, email, persone e note. Ricevono un'email «Sei in lista d'attesa» (5 lingue) e lo staff riceve email e notifica;
+- **se qualcuno disdice** una prenotazione di quel servizio, lo staff riceve un'email «Posto liberato» con la lista in ordine di iscrizione (e la notifica sul telefono, se attiva per le modifiche);
+- in ⚙ Eventi, **Lista d'attesa (N)** mostra le persone in ordine, con telefono ed email. **Dai il posto** crea la prenotazione (il cliente riceve la conferma), **Contattato** segna che l'hai chiamato, **Togli** lo cancella dalla lista.
+
+**Togli sold out** riapre le prenotazioni dal sito. Se c'è gente in lista, compare **✉ Avvisa la lista**: manda a tutti l'email «Si sono liberati dei posti» con il link per prenotare (chi prima arriva).
+
+Il sito principale si aggiorna da solo con `aggiorna.sh` (lancia `strumenti/sito-eventi.php`, che aggiunge la striscia «Sold out» e il pulsante «Lista d'attesa» a `eventi.html` e alla home).
+

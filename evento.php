@@ -36,7 +36,7 @@ if (isset($_GET['json'])) {
       'desc_it' => (string)($ev['desc_it'] ?? ''), 'desc_en' => (string)($ev['desc_en'] ?? ''),
       'summary_it' => (string)($ev['summary_it'] ?? ''), 'summary_en' => (string)($ev['summary_en'] ?? ''),
       'price' => (string)($ev['price'] ?? ''), 'flyer' => evImg($base, $ev), 'flyer2' => evImgs($base, $ev)[1] ?? '', 'flyers' => evImgs($base, $ev),
-      'link' => eventBookUrl($C, $id, $ev), 'page' => eventPageUrl($C, $id, $ev), 'source' => 'prenota', 'cancelled' => !empty($ev['cancelled']),
+      'link' => eventBookUrl($C, $id, $ev), 'page' => eventPageUrl($C, $id, $ev), 'source' => 'prenota', 'cancelled' => !empty($ev['cancelled']), 'soldOut' => !empty($ev['soldOut']) && empty($ev['cancelled']),
     ];
   }
   usort($list, fn($a, $b) => strcmp($a['date'] . $a['time'], $b['date'] . $b['time']));
@@ -50,8 +50,10 @@ if (!preg_match('/^(it|en|de|sl|nl)$/', $l)) $l = strtolower(substr((string)($_S
 $lang = $l === 'it' || !preg_match('/^(en|de|sl|nl)$/', $l) ? 'it' : 'en'; // the event form has Italian and English
 $T = [
   'it' => ['book' => 'Prenota il tuo posto', 'all' => 'Tutti gli eventi', 'at' => 'ore', 'allDay' => 'tutto il giorno', 'past' => 'Questo evento si è già svolto.', 'share' => 'Condividi', 'copy' => 'Copia link', 'copied' => 'Link copiato',
+    'so' => 'Sold out', 'soText' => 'I posti per questo evento sono esauriti. Iscriviti alla lista d\'attesa: se qualcuno disdice ti contattiamo noi, in ordine di iscrizione.', 'wait' => 'Iscriviti alla lista d\'attesa',
     'canc' => 'Cancellato', 'cancText' => 'Questo evento è stato cancellato. Ci scusiamo per il disagio: per informazioni chiamaci o scrivici su WhatsApp.', 'nf' => 'Evento non trovato', 'nfText' => 'Questo evento non c\'è più o il link non è completo. Trovi tutti i prossimi appuntamenti sul nostro sito.', 'event' => 'Evento', 'call' => 'Per informazioni', 'other' => 'English'],
   'en' => ['book' => 'Book your place', 'all' => 'All events', 'at' => 'at', 'allDay' => 'all day', 'past' => 'This event has already taken place.', 'share' => 'Share', 'copy' => 'Copy link', 'copied' => 'Link copied',
+    'so' => 'Sold out', 'soText' => 'This event is fully booked. Join the waiting list: if someone cancels, we will contact you, in the order people joined.', 'wait' => 'Join the waiting list',
     'canc' => 'Cancelled', 'cancText' => 'This event has been cancelled. We apologise for the inconvenience: for information, call us or message us on WhatsApp.', 'nf' => 'Event not found', 'nfText' => 'This event is no longer available or the link is incomplete. You can find all our upcoming events on our website.', 'event' => 'Event', 'call' => 'Information', 'other' => 'Italiano'],
 ][$lang];
 
@@ -78,18 +80,19 @@ if ($found) {
   $when = $day . (!empty($ev['allDay']) ? ' · ' . $T['allDay'] : (!empty($ev['time']) ? ' · ' . $T['at'] . ' ' . $ev['time'] : ''));
   $past = (string)$ev['date'] < date('Y-m-d');
   $canc = !empty($ev['cancelled']);
+  $so = !$canc && !empty($ev['soldOut']); // sold out: red «Sold out» band, the button leads to the waiting list
   $canon = eventPageUrl($C, $id, $ev) . ($lang === 'en' ? '&l=en' : '');
-  $book = eventBookUrl($C, $id, $ev) . '&lang=' . $lang . $qs;
+  $book = eventBookUrl($C, $id, $ev) . '&lang=' . $lang . $qs . ($so ? '&attesa=1' : '');
   $allUrl = $site . '/eventi.html#ev-' . $slug;
   $short = trim((string)preg_replace('/\s+/', ' ', $sum !== '' ? $sum : $desc)); if (mb_strlen($short) > 200) $short = rtrim(mb_substr($short, 0, 195)) . '…';
-  $metaDesc = trim(($canc ? $T['canc'] . ' · ' : '') . $when . '. ' . (!empty($ev['price']) ? $ev['price'] . '. ' : '') . $short);
+  $metaDesc = trim(($canc ? $T['canc'] . ' · ' : ($so ? $T['so'] . ' · ' : '')) . $when . '. ' . (!empty($ev['price']) ? $ev['price'] . '. ' : '') . $short);
   $pageTitle = $title . ' · Osteria Enoteca Dvor';
   $ld = ['@context' => 'https://schema.org', '@type' => 'Event', 'name' => $title, 'startDate' => $ev['date'] . (!empty($ev['time']) && empty($ev['allDay']) ? 'T' . $ev['time'] . ':00' : ''),
     'eventStatus' => $canc ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', 'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode', 'description' => $desc ?: null, 'url' => $canon,
     'location' => ['@type' => 'Place', 'name' => 'Osteria Enoteca Dvor', 'address' => ['@type' => 'PostalAddress', 'streetAddress' => 'Via Castello 5', 'addressLocality' => 'San Floriano del Collio', 'postalCode' => '34070', 'addressCountry' => 'IT']],
     'organizer' => ['@type' => 'Organization', 'name' => 'Osteria Enoteca Dvor', 'url' => $site]];
   if ($imgs) $ld['image'] = $imgs;
-  if (!empty($ev['price']) && !$canc) $ld['offers'] = ['@type' => 'Offer', 'description' => $ev['price'], 'url' => eventBookUrl($C, $id, $ev)];
+  if (!empty($ev['price']) && !$canc) $ld['offers'] = ['@type' => 'Offer', 'description' => $ev['price'], 'url' => eventBookUrl($C, $id, $ev), 'availability' => $so ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock'];
   $ld = array_filter($ld, fn($v) => $v !== null);
 } else {
   $title = $T['nf']; $pageTitle = $T['nf'] . ' · Osteria Enoteca Dvor'; $metaDesc = $T['nfText']; $canon = ''; $img = ''; $imgs = [];
@@ -164,6 +167,10 @@ h1{font-family:var(--serif);font-weight:300;font-size:clamp(2.1rem,4.4vw,3.2rem)
 .btn.fill{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .btn:hover{background:var(--gold);border-color:var(--gold);color:#fff}
 .past{color:var(--muted);font-style:italic;margin:.6rem 0 0}
+/* evento sold out: stessa striscia rossa, senza barrare il titolo */
+.ev.so{position:relative;overflow:hidden}
+.ev.so .btn.fill{background:#B3261E;border-color:#B3261E}
+.snote{border-left:3px solid #B3261E;padding:.4rem 0 .4rem .9rem;margin:0 0 1.2rem;color:var(--ink)}
 /* evento cancellato: striscia rossa in diagonale */
 .ev.canc{position:relative;overflow:hidden}
 .rib{position:absolute;z-index:3;top:2.1rem;left:-4.2rem;width:17rem;transform:rotate(-35deg);background:#B3261E;color:#fff;text-align:center;font:500 .85rem/2.5 var(--sans);letter-spacing:.3em;text-transform:uppercase;box-shadow:0 3px 12px rgba(0,0,0,.3);pointer-events:none}
@@ -185,8 +192,8 @@ footer a{text-decoration:none;border-bottom:1px solid var(--line)}
 </header>
 <main>
 <?php if ($found): ?>
-  <article class="ev<?= $img ? '' : ' noimg' ?><?= $canc ? ' canc' : '' ?>">
-    <?php if ($canc): ?><span class="rib"><?= $h($T['canc']) ?></span><?php endif ?>
+  <article class="ev<?= $img ? '' : ' noimg' ?><?= $canc ? ' canc' : '' ?><?= $so ? ' so' : '' ?>">
+    <?php if ($canc): ?><span class="rib"><?= $h($T['canc']) ?></span><?php elseif ($so): ?><span class="rib"><?= $h($T['so']) ?></span><?php endif ?>
     <?php if (count($imgs) > 1): ?><div class="pic car" id="car"><div class="trk"><?php foreach ($imgs as $k => $u): ?><div class="sl"><img src="<?= $h($u) ?>" alt="<?= $h($title) ?> (<?= $k + 1 ?>/<?= count($imgs) ?>)"<?= $k ? ' loading="lazy"' : '' ?>></div><?php endforeach ?></div>
       <button class="arr p" type="button" aria-label="‹" hidden>&lsaquo;</button><button class="arr n" type="button" aria-label="›">&rsaquo;</button>
       <div class="dots"><?php foreach ($imgs as $k => $u): ?><button class="dot<?= $k ? '' : ' on' ?>" type="button" aria-label="<?= $k + 1 ?>/<?= count($imgs) ?>"></button><?php endforeach ?></div></div>
@@ -196,11 +203,12 @@ footer a{text-decoration:none;border-bottom:1px solid var(--line)}
       <h1><?= $h($title) ?></h1>
       <p class="dt"><?= $h($when) ?></p>
       <?php if ($canc): ?><p class="cnote"><?= $h($T['cancText']) ?></p><?php endif ?>
+      <?php if ($so && !$past): ?><p class="snote"><?= $h($T['soText']) ?></p><?php endif ?>
       <?php if ($sum !== ''): ?><p class="lead"><?= $h($sum) ?></p><?php endif ?>
       <div class="desc"><?= $paras ?></div>
       <?php if (!empty($ev['price'])): ?><span class="pr"><?= $h($ev['price']) ?></span><?php endif ?>
       <div class="bt">
-        <?php if (!$past && !$canc): ?><a class="btn fill" href="<?= $h($book) ?>"><?= $h($T['book']) ?></a><?php endif ?>
+        <?php if (!$past && !$canc): ?><a class="btn fill" href="<?= $h($book) ?>"><?= $h($so ? $T['wait'] : $T['book']) ?></a><?php endif ?>
         <a class="btn" href="<?= $h($allUrl) ?>"><?= $h($T['all']) ?></a>
       </div>
       <?php if ($past): ?><p class="past"><?= $h($T['past']) ?></p><?php endif ?>
