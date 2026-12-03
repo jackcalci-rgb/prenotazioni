@@ -105,6 +105,12 @@ finish() {
     [ -f "$c" ] && grep -q 'id="evjs"' "$c" && { SITO_EV="$c"; break; }
   done
   if [ -n "$SITO_EV" ]; then php "$PUB/strumenti/sito-eventi.php" "$SITO_EV" "$BK" || true
+    # se le pagine del sito vengono ricaricate (copia dal computer, ripristino dal pannello), ogni 10 minuti si rimettono
+    # da sole le strisce «Cancellato» e «Sold out» e la lista d'attesa: quando sono già a posto non tocca nulla
+    if [ -d /etc/cron.d ]; then
+      local CL="*/10 * * * * root $(command -v php) $PUB/strumenti/sito-eventi.php $SITO_EV $BK/sito >/dev/null 2>&1"
+      if [ "$(cat /etc/cron.d/dvor-sito-eventi 2>/dev/null)" != "$CL" ]; then echo "$CL" > /etc/cron.d/dvor-sito-eventi; chmod 644 /etc/cron.d/dvor-sito-eventi; echo "Pagine eventi del sito controllate ogni 10 minuti (/etc/cron.d/dvor-sito-eventi)"; fi
+    fi
   else echo "Non trovo eventi.html del sito principale su questo server: gli eventi nuovi non compaiono da soli su osteriadvor.com/eventi.html."; fi
   # campagne email: la coda parte ogni minuto; i rimbalzi si leggono dal registro di Postfix (solo root) ogni 10 minuti
   if [ -d /etc/cron.d ] && [ ! -f /etc/cron.d/dvor-campagne ]; then
