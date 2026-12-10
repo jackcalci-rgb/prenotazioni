@@ -117,6 +117,15 @@ Lo script fa tre cose:
 
 PHP deve avere l'estensione `pdo_mysql` (in Virtualmin c'è già; altrimenti `dnf install php-mysqlnd`).
 
+## Bambini 6–11 anni
+
+- **Una sola fascia: bambini dai 6 agli 11 anni.** Occupano una sedia come un adulto, quindi sono già contati in «Persone» e nei posti della sala; il numero dei bambini serve solo come informazione. I bambini sotto i 6 anni li gestisce la sala: l'ospite lo scrive nelle note.
+- **Ospite:** nel modulo, dopo nome e contatti, «Di cui bambini (6–11 anni)» (da 0 a persone − 1: almeno un adulto per tavolo). Si cambia anche da «Modifica» della propria prenotazione. L'assistente capisce frasi come «2 adulti e 2 bambini di 8 e 10 anni».
+- **Staff:** «di cui bambini 6–11» in «+ Nuova» e in «✎ Modifica». In «Oggi» il dettaglio «2 adulti + 2 bambini» e l'etichetta 🧒, nel Calendario la colonna persone e il totale dei bambini a pranzo e a cena.
+- **Email e notifiche:** conferma, promemoria e modifiche all'ospite («4 persone (2 adulti + 2 bambini 6–11 anni)», in 5 lingue), copia allo staff e notifica push.
+- **Eventi:** campo facoltativo «Prezzo bambini 6–11 anni» (testo libero, es. «30 €»). Compare nella pagina dell'evento, nella pagina di prenotazione e nel blocco evento delle campagne email; in `evento.php?json=1` è `priceKids`.
+- Nel database è il campo `kids` della prenotazione (dentro `data`); le prenotazioni vecchie valgono 0.
+
 ## Eventi: link unico e pagina Eventi del sito
 
 Ogni evento creato in ⚙ **Altro → Eventi** ha da subito:

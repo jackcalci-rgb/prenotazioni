@@ -640,6 +640,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
           <label>Data<input type="date" id="mb-date" required></label>
           <label>Ora<input type="time" id="mb-time" list="mb-times" step="900" required><datalist id="mb-times"></datalist></label>
           <label>Persone<input type="number" id="mb-party" min="1" max="74" value="2" required></label>
+          <label title="Bambini dai 6 agli 11 anni: occupano un posto, sono già contati nelle persone">di cui bambini 6–11<input type="number" id="mb-kids" min="0" max="73" value="0"></label>
         </div>
         <div class="row">
           <label>Nome<input id="mb-name" required></label>
@@ -772,6 +773,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
             <label style="flex:0 1 100%;flex-direction:row;align-items:center;gap:.5rem;color:#B3261E;font-weight:500"><input type="checkbox" id="e-so" style="width:auto">Sold out (striscia rossa «Sold out», le prenotazioni dal sito si fermano e si apre la lista d'attesa)</label>
             <label style="flex:0 1 100%;flex-direction:row;align-items:center;gap:.5rem;color:#B3261E;font-weight:500"><input type="checkbox" id="e-canc" style="width:auto">Evento cancellato (striscia rossa «Cancellato» sul sito, niente prenotazioni dall'evento)</label>
             <label>Prezzo (facoltativo)<input id="e-price" placeholder="45 € a persona, vini inclusi"></label>
+            <label>Prezzo bambini 6–11 anni (facoltativo)<input id="e-price-kids" placeholder="25 €"></label>
           </div>
           <div class="row">
             <label>Anteprima breve (italiano)<input id="e-sum-it" maxlength="160" placeholder="Cinque portate e cinque vini del Collio, con il produttore a tavola"><span class="small muted"><span id="e-sum-it-n">0</span>/160</span></label>
@@ -837,6 +839,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
       <label>Data<input type="date" id="ed-date" required></label>
       <label>Ora<input type="time" id="ed-time" list="ed-times" step="900" required><datalist id="ed-times"></datalist></label>
       <label>Persone<input type="number" id="ed-party" min="1" max="200" required></label>
+      <label title="Bambini dai 6 agli 11 anni: occupano un posto, sono già contati nelle persone">di cui bambini 6–11<input type="number" id="ed-kids" min="0" max="199" value="0"></label>
     </div>
     <div class="row">
       <label>Nome<input id="ed-name" required></label>
@@ -1333,6 +1336,20 @@ function recentProof(){var now=Date.now(),last=0,n=0;S.bookings.forEach(function
   if(n>=3)return t("recentN",{n:n});return ""}
 function urgencyLine(c){var x=[];if(!showFull(c.fullPct))x.push(t("limited"));var r=recentProof();if(r)x.push(r);return x.length?h("p",{class:"small urg",text:"● "+x.join(" · ")}):null}
 function t(k,v){var s=(T[S.lang]&&T[S.lang][k])||T.it[k]||k;if(v)for(var x in v)s=s.split("{"+x+"}").join(v[x]);return s}
+/* children aged 6-11: they take a seat like an adult, so they are counted in party; kids says how many of them are children (at least one adult per table).
+   Under 6 is handled by the staff in the room: the guest writes it in the notes. kidw: adult, adults, child, children (Slovenian without plural forms) */
+var TK={it:{kids:"Di cui bambini (6–11 anni)",kidsHint:"I bambini dai 6 agli 11 anni hanno il loro posto a tavola, come gli adulti. Bambini più piccoli? Scrivilo nelle note e prepariamo noi.",kidw:["adulto","adulti","bambino","bambini"],kidsPrice:"Bambini 6–11 anni:"},
+en:{kids:"Of which children (aged 6–11)",kidsHint:"Children aged 6 to 11 have their own seat at the table, like adults. Younger children? Let us know in the notes and we will take care of it.",kidw:["adult","adults","child","children"],kidsPrice:"Children aged 6–11:"},
+de:{kids:"Davon Kinder (6–11 Jahre)",kidsHint:"Kinder von 6 bis 11 Jahren haben ihren eigenen Platz am Tisch, wie Erwachsene. Jüngere Kinder? Schreiben Sie es in die Anmerkungen, wir kümmern uns darum.",kidw:["Erwachsener","Erwachsene","Kind","Kinder"],kidsPrice:"Kinder 6–11 Jahre:"},
+sl:{kids:"Od tega otroci (6–11 let)",kidsHint:"Otroci od 6 do 11 let imajo svoj sedež za mizo, kot odrasli. Mlajši otroci? Napišite v opombe in poskrbeli bomo za vse.",kidw:["","odrasli","","otroci"],kidsPrice:"Otroci 6–11 let:"},
+nl:{kids:"Waarvan kinderen (6–11 jaar)",kidsHint:"Kinderen van 6 tot 11 jaar hebben een eigen plaats aan tafel, net als volwassenen. Jongere kinderen? Zet het in de opmerkingen, wij regelen het.",kidw:["volwassene","volwassenen","kind","kinderen"],kidsPrice:"Kinderen 6–11 jaar:"}};
+Object.keys(TK).forEach(function(l){if(T[l])Object.assign(T[l],TK[l])});
+function kidsOf(b){var p=Math.round(+b.party||0);return Math.max(0,Math.min(p-1,Math.round(+b.kids||0)))}
+/* «2 adulti + 2 bambini» (empty when there are no children) and «4 persone (2 adulti + 2 bambini)» */
+function splitTxt(b,lang){var k=kidsOf(b);if(!k)return "";var w=(T[lang||S.lang]||T.it).kidw||TK.it.kidw,a=Math.round(+b.party)-k;return w[0]===""?w[1]+": "+a+", "+w[3]+": "+k:a+" "+w[a===1?0:1]+" + "+k+" "+w[k===1?2:3]}
+function partyTxt(b,lang){var L=T[lang||S.lang]||T.it,x=splitTxt(b,lang);return b.party+" "+L.people+(x?" ("+x+")":"")}
+/* a select 0..party-1 for the children */
+function kidsSelect(id,party,val){var s=h("select",id?{id:id}:{}),n=Math.max(0,Math.round(+party||0)-1);for(var i=0;i<=n;i++)s.append(h("option",{value:String(i),text:String(i)}));s.value=String(Math.max(0,Math.min(n,Math.round(+val||0))));return s}
 var LOC={it:"it-IT",en:"en-GB",de:"de-DE",sl:"sl-SI",nl:"nl-NL"};
 
 /* ---------- date helpers ---------- */
@@ -1415,7 +1432,7 @@ function check(dateStr,time,party,now){
   now=now||new Date();party=Math.max(1,Math.round(+party||1));
   var r={date:dateStr,time:time,party:party,ok:false,reason:"",service:time?svcOf(time):null,seatsLeft:null,dinner:null,offer:null,discount:0,suggestion:null,events:[],alternatives:[]};
   if(!dateStr||dateStr<today()){r.reason="past_date";return r}
-  r.events=S.events.filter(function(e){return e.date===dateStr}).map(function(e){return {title:e.title_it,cancelled:!!e.cancelled,time:e.allDay?"all day":(e.time||""),price:e.price||"",link:e.link||""}});
+  r.events=S.events.filter(function(e){return e.date===dateStr}).map(function(e){return {title:e.title_it,cancelled:!!e.cancelled,time:e.allDay?"all day":(e.time||""),price:e.price||"",priceKids:e.priceKids||"",link:e.link||""}});
   var slots=slotsFor(dateStr);
   if(!slots.length){r.reason="closed_day";addAlternatives(r,now);return r}
   if(!time||slots.indexOf(time)<0){var n=nearestSlot(dateStr,time||"20:00");r.reason="not_a_slot";r.alternatives.push({date:dateStr,time:n,why:"nearest_time"});addAlternatives(r,now);return r}
@@ -1549,7 +1566,7 @@ function eventsText(){
     var o=e.cancelled?"":[e.openLunch?"lunch 12:00-15:00":"",e.openDinner?"dinner 19:00-21:30":""].filter(Boolean).join(" and ");
     if(evSoldOut(e))return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+(e.allDay?", all day":e.time?", from "+e.time:"")+". SOLD OUT: no more bookings for this event; invite the guest to join the waiting list (button «"+wt("join")+"» on the event or on that day in the calendar). Never promise a place.";
     if(e.cancelled)return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+". CANCELLED: this event will not take place, do not offer it; follow the normal opening days.";
-    return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+(e.allDay?", all day":e.time?", from "+e.time:"")+(e.price?", "+e.price:"")+(o?". OPEN for table bookings: "+o:". Book via the event page")+(e.link?" ("+e.link+")":"");
+    return "- "+e.date+" ("+WD[parseD(e.date).getDay()]+"): "+(e.title_it||"")+(e.title_en?" / "+e.title_en:"")+(e.allDay?", all day":e.time?", from "+e.time:"")+(e.price?", "+e.price:"")+(e.priceKids?", children 6-11: "+e.priceKids:"")+(o?". OPEN for table bookings: "+o:". Book via the event page")+(e.link?" ("+e.link+")":"");
   }).join("\n")+"\n";
 }
 /* knowledge from the official site www.osteriadvor.com (snapshot 27 Oct 2026, Italian text) */
@@ -1569,8 +1586,8 @@ var RULES=function(){
   "- If ok is true, propose that exact date/time. If seatsLeft is 15 or less, you may say how many seats are left. If fullPct is '+S.settings.showFullFrom+' or more, you may say the room is already fullPct% full at that time. Never mention the minimum number of guests, how many guests are booked, or that a dinner might not take place; for a dinner that is not yet confirmed just say we will email a confirmation the day before. If offer is set, mention it once. If discount > 0, mention once the discount percent off the bill, reserved for the first guests who book that service. When the room is not busy you may say seats are limited and booking is recommended, but never invent numbers of bookings or guests.\n"+
   "- If ok is false, never say the restaurant is full unless reason is slot_full. If ok is true and suggestion is set, first confirm the requested evening can be booked, then mention that on the suggestion evening the room is already livelier, and let the guest choose; propose the requested evening unless the guest picks the other. For dinner_not_running say that evening is not available and warmly suggest the first alternative (an evening that is filling up, or lunch). For closed_day say we are closed that day.\n"+
   "- If events is not empty, mention the event once (in the guest's language) and if ok is true the guest can book it right here, otherwise say they can book it from the event page.\n- Never invent availability, discounts or scarcity.\n"+
-  "- Guests choose between the à la carte menu (carta) and the tasting menu (degustazione); each guest can choose; set tasting to how many take the tasting menu if they say (the rest are à la carte), otherwise you may ask once. Do not invent dishes or prices (use site_info).\n- If you lack the date or party size, ask for it (proposal null).\n"+
-  "Reply with only JSON: {\"reply\": string, \"lang\": \"it\"|\"en\"|\"de\"|\"sl\"|\"nl\"|other ISO code, \"proposal\": {\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM\",\"party\":number,\"notes\":string,\"tasting\":number of guests taking the tasting menu or null} or null}";
+  "- Guests choose between the à la carte menu (carta) and the tasting menu (degustazione); each guest can choose; set tasting to how many take the tasting menu if they say (the rest are à la carte), otherwise you may ask once. Do not invent dishes or prices (use site_info).\n- If you lack the date or party size, ask for it (proposal null).\n- Children aged 6 to 11 take a seat like adults: count them in party and set kids to how many of them are children. Do not ask about children unless the guest mentions them. Children under 6 are not counted in party: put them in notes (e.g. '1 bambino di 3 anni') and say the staff will prepare for them.\n"+
+  "Reply with only JSON: {\"reply\": string, \"lang\": \"it\"|\"en\"|\"de\"|\"sl\"|\"nl\"|other ISO code, \"proposal\": {\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM\",\"party\":number,\"kids\":number of children aged 6-11 included in party or 0,\"notes\":string,\"tasting\":number of guests taking the tasting menu or null} or null}";
 };
 var TOOL={name:"check_availability",description:"Checks a table for a date (YYYY-MM-DD), arrival time (HH:MM) and party size. Also returns events on that date (title, time, price, link). Returns (internal fields guestsSoFar/minGuests/neededAfterThisBooking are for your reasoning only, never tell the guest) ok, reason, seatsLeft, discount (percent off the bill, 0 if none), suggestion {date,time,guestsSoFar} (a fuller nearby evening), dinner {state, guestsSoFar, minGuests, neededAfterThisBooking}, offer and up to 3 alternatives {date,time,why}.",
   inputSchema:{type:"object",properties:{date:{type:"string"},time:{type:"string"},party:{type:"number"}},required:["date","time","party"]},
@@ -1588,7 +1605,7 @@ el("chat-form").addEventListener("submit",async function(e){
     var p=out&&out.proposal;
     if(p&&p.date&&p.time){
       el("f-date").value=p.date;fillTimes();el("f-time").value=p.time;el("f-party").value=p.party||2;
-      var c=check(p.date,p.time,p.party||2);c.notes=p.notes||"";if(p.tasting!=null&&!isNaN(+p.tasting))c.tasting=Math.max(0,Math.min(c.party,Math.round(+p.tasting)));showProposal(c);
+      var c=check(p.date,p.time,p.party||2);c.notes=p.notes||"";c.kids=Math.max(0,Math.min(c.party-1,Math.round(+p.kids||0)));if(p.tasting!=null&&!isNaN(+p.tasting))c.tasting=Math.max(0,Math.min(c.party,Math.round(+p.tasting)));showProposal(c);
     }
   }catch(err){
     wait.className="msg bot";wait.done&&wait.done();wait.textContent=err&&err.code==="not_granted"?t("aiOff"):t("aiErr");
@@ -1644,6 +1661,7 @@ function showProposal(c){
     h("label",{},[t("email"),h("input",{id:"b-email",type:"email",autocomplete:"email"})])
   ]);
   box.append(f);
+  if(c.party>1)box.append(h("div",{class:"stack",style:"gap:.25rem"},[h("label",{},[t("kids"),kidsSelect("b-kids",c.party,c.kids)]),h("p",{class:"small muted",text:t("kidsHint")})]));
   box.append(h("div",{class:"row"},[
     h("label",{},[t("carta"),h("input",{id:"b-carta",type:"number",min:"0",max:String(c.party),value:String(c.party)})]),
     h("label",{},[t("degustazione"),h("input",{id:"b-tast",type:"number",min:"0",max:String(c.party),value:"0"})])
@@ -1670,12 +1688,13 @@ async function book(c){
   if(!db){el("b-msg").textContent=t("errSave");return}
   el("b-go").disabled=true;clearTimeout(S.idleT);
   try{
-    var ref=await db.collection("bookings").add({date:c.date,time:c.time,party:c.party,name:name,phone:phone,email:email,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||"",menuCarta:+el("b-carta").value||0,menuTasting:+el("b-tast").value||0,discount:fresh.discount||0,notes:el("b-notes").value.trim(),lang:S.lang,status:"active",offer:fresh.offer||"",createdBy:S.me||"",insight:S.intent||"",createdAt:new Date().toISOString(),source:sample&&S.turns.length?"assistant":"form",marketing:!!(el("b-mkt")&&el("b-mkt").checked),utm:UTM,pending:svcOf(c.time)==="dinner"&&dinnerState(c.date)!=="confirmed"});
+    var kids=el("b-kids")?Math.max(0,Math.min(c.party-1,+el("b-kids").value||0)):0;
+    var ref=await db.collection("bookings").add({date:c.date,time:c.time,party:c.party,kids:kids,name:name,phone:phone,email:email,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||"",menuCarta:+el("b-carta").value||0,menuTasting:+el("b-tast").value||0,discount:fresh.discount||0,notes:el("b-notes").value.trim(),lang:S.lang,status:"active",offer:fresh.offer||"",createdBy:S.me||"",insight:S.intent||"",createdAt:new Date().toISOString(),source:sample&&S.turns.length?"assistant":"form",marketing:!!(el("b-mkt")&&el("b-mkt").checked),utm:UTM,pending:svcOf(c.time)==="dinner"&&dinnerState(c.date)!=="confirmed"});
     S.lastBooked=ref.id;S.proposal=null;el("nudge").hidden=true;
-    var bk={date:c.date,time:c.time,party:c.party,lang:S.lang,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||""},pb=el("proposal");pb.textContent="";pb.hidden=false;
-    pb.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:"✓ "+t("doneT")}),h("div",{class:"big",text:fmtDay(c.date,true)+" · "+c.time+" · "+c.party+" "+t("people")})]),
+    var bk={date:c.date,time:c.time,party:c.party,kids:kids,lang:S.lang,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||""},pb=el("proposal");pb.textContent="";pb.hidden=false;
+    pb.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:"✓ "+t("doneT")}),h("div",{class:"big",text:fmtDay(c.date,true)+" · "+c.time+" · "+partyTxt(bk)})]),
       h("p",{class:"small",text:t("mailTo",{e:email})}),h("div",{class:"small caps",text:t("addCal")}),calButtons(bk));
-    bubble("bot",t("booked")+": "+fmtDay(c.date,true)+" · "+c.time+" · "+c.party+" "+t("people"));
+    bubble("bot",t("booked")+": "+fmtDay(c.date,true)+" · "+c.time+" · "+partyTxt(bk));
     /* conversione per Google Ads / Meta (analytics.js): solo prenotazioni dei clienti, non dello staff */
     if(S.view==="guest")try{if(window.dvorConversione)dvorConversione({persone:c.party,evento:bk.eventTitle})}catch(_){}
   }catch(e){
@@ -1746,7 +1765,7 @@ function renderMine(){
     var cls={cancelled:"s-closed",pending:"s-building",confirmed:"s-confirmed"}[st];
     var open=b.status!=="cancelled"&&!b.arrival&&at(b.date,b.time)>new Date();
     var row=h("div",{class:"row",style:"justify-content:space-between;align-items:center"},[
-      h("div",{},[h("div",{class:"num",text:fmtDay(b.date,true)+" · "+b.time+" · "+b.party+" "+t("people")}),h("span",{class:"pill "+cls,text:t(st)})]),
+      h("div",{},[h("div",{class:"num",text:fmtDay(b.date,true)+" · "+b.time+" · "+partyTxt(b)}),h("span",{class:"pill "+cls,text:t(st)})]),
       open?h("div",{class:"row",style:"gap:.4rem"},[
         h("button",{class:"btn small",type:"button",text:"✎ "+t("edit"),onclick:function(){editMine(b,row)}}),
         h("button",{class:"btn ghost small",type:"button",text:t("cancel"),onclick:function(){retain(b,row)}})]):null
@@ -1765,6 +1784,8 @@ function editMine(b,row){
   var wrap=h("div",{class:"nudge stack mine-ed"});
   var maxP=Math.max(GUEST_MAX,+b.party||0);
   var fD=h("input",{type:"date",min:today(),value:b.date}),fP=h("input",{type:"number",min:"1",max:String(maxP),value:String(b.party)}),fT=h("select",{});
+  var fK=kidsSelect("",b.party,kidsOf(b)),fKl=h("label",{},[t("kids"),fK]);
+  function kidsOpts(){var p=Math.max(1,Math.round(+fP.value||1)),v=+fK.value||0,n=kidsSelect("",p,v);fK.textContent="";Array.prototype.slice.call(n.options).forEach(function(o){fK.append(o)});fK.value=String(Math.min(v,p-1));fKl.hidden=p<2}
   var fC=h("input",{type:"number",min:"0",value:String(+b.menuCarta||0)}),fG=h("input",{type:"number",min:"0",value:String(+b.menuTasting||0)});
   var fN=h("input",{value:b.notes||"",maxlength:"1000",placeholder:t("notes")}),msg=h("p",{class:"small","aria-live":"polite"});
   var save=h("button",{class:"btn small",type:"submit",text:t("save")});
@@ -1777,11 +1798,12 @@ function editMine(b,row){
     if(ok.indexOf(cur)>=0)fT.value=cur;
     save.disabled=!ok.length;if(d&&!ok.length)msg.textContent=t("noSlotDay",{n:p});
   }
-  fD.addEventListener("change",times);fP.addEventListener("input",times);times();
+  fD.addEventListener("change",times);fP.addEventListener("input",function(){times();kidsOpts()});times();kidsOpts();
   function close(){S.mineLock=false;wrap.remove();render()}
   var form=h("form",{class:"stack"},[
     h("strong",{text:t("editTitle")}),h("p",{class:"small muted",text:t("editHint")}),
     h("div",{class:"row"},[h("label",{},[t("date"),fD]),h("label",{},[t("time"),fT]),h("label",{},[t("party"),fP])]),
+    fKl,
     h("div",{class:"row"},[h("label",{},[t("carta"),fC]),h("label",{},[t("degustazione"),fG])]),
     h("label",{},[t("notes"),fN]),msg,
     h("div",{class:"row"},[save,h("button",{class:"btn ghost small",type:"button",text:t("close"),onclick:close})])
@@ -1791,6 +1813,7 @@ function editMine(b,row){
     var d=fD.value,tm=fT.value,p=Math.max(1,Math.round(+fP.value||1)),data={};
     if(!d||!tm)return;
     if(d!==b.date)data.date=d;if(tm!==b.time)data.time=tm;if(p!==+b.party)data.party=p;
+    var k=Math.max(0,Math.min(p-1,+fK.value||0));if(k!==kidsOf(b))data.kids=k;
     var c=Math.min(p,Math.max(0,+fC.value||0)),g=Math.min(p,Math.max(0,+fG.value||0)),n=fN.value.trim();
     if(c!==(+b.menuCarta||0))data.menuCarta=c;if(g!==(+b.menuTasting||0))data.menuTasting=g;if(n!==(b.notes||""))data.notes=n;
     if(!Object.keys(data).length){msg.textContent=t("noChange");return}
@@ -1801,7 +1824,7 @@ function editMine(b,row){
     save.disabled=true;msg.textContent=t("saving");
     try{
       await db.doc("bookings/"+b.id).update(data);
-      var mailed=data.date||data.time||data.party||"menuCarta" in data||"menuTasting" in data;
+      var mailed=data.date||data.time||data.party||"kids" in data||"menuCarta" in data||"menuTasting" in data;
       S.mineLock=false;S.mineNote={text:t(mailed&&b.email?"saved":"savedNotes"),until:Date.now()+15000};render();
     }catch(e){save.disabled=false;msg.textContent=t("editErr",{m:(e&&e.message)||e})}
   });
@@ -1852,6 +1875,7 @@ function mailtoFor(b){var m=mailFor(b);return "mailto:"+encodeURIComponent(b.ema
 async function markMailed(b){if(!db)return;try{await db.doc("bookings/"+b.id).update({emailSentAt:new Date().toISOString()})}catch(e){}}
 /* ---------- staff planner: week and day views grouped by arrival time ---------- */
 function mondayOf(d){var x=parseD(d),k=(x.getDay()+6)%7;return addDays(d,-k)}
+function kidsSum(list){return list.reduce(function(a,b){return a+kidsOf(b)},0)}
 function tabsOf(list){return {t:list.length,p:list.reduce(function(a,b){return a+(+b.party||0)},0)}}
 function tp(o){return o.t+(o.t===1?" tavolo":" tavoli")+" · "+o.p+(o.p===1?" persona":" persone")}
 function inRoomAt(d,tm){var T=mins(tm),H=S.settings.holdMin||120;return dayBookings(d).reduce(function(a,b){var m=mins(b.time);return (m<=T&&T<m+H)?a+(+b.party||0):a},0)}
@@ -1900,7 +1924,7 @@ function dayPlan(body,d){
   var list=S.bookings.filter(function(b){return active(b)&&b.date===d}),cap=capFor(d);
   var L=tabsOf(list.filter(function(b){return svcOf(b.time)==="lunch"})),D=tabsOf(list.filter(function(b){return svcOf(b.time)==="dinner"}));
   var peak=0;slotsFor(d).concat(list.map(function(b){return b.time})).forEach(function(x){peak=Math.max(peak,inRoomAt(d,x))});
-  body.append(h("div",{class:"kpis"},[kpi(list.length,"tavoli"),kpi(L.p+D.p,"persone"),kpi(L.t+" · "+L.p,"pranzo: tavoli · persone"),kpi(D.t+" · "+D.p,"cena: tavoli · persone"),kpi(peak+"/"+cap,"massimo in sala")]));
+  body.append(h("div",{class:"kpis"},[kpi(list.length,"tavoli"),kpi(L.p+D.p,"persone"),kidsSum(list)?kpi(kidsSum(list),"di cui bambini 6–11"):null,kpi(L.t+" · "+L.p,"pranzo: tavoli · persone"),kpi(D.t+" · "+D.p,"cena: tavoli · persone"),kpi(peak+"/"+cap,"massimo in sala")]));
   if(!slotsFor(d).length&&!list.length){body.append(h("p",{class:"muted",text:"Giorno di riposo."}));return}
   var sizes={};list.forEach(function(b){var p=+b.party||0;sizes[p]=(sizes[p]||0)+1});
   var sk=Object.keys(sizes).sort(function(a,b){return a-b});
@@ -1913,7 +1937,7 @@ function dayPlan(body,d){
     tl.append(h("div",{class:"tlr"+(bk.length?"":" empty")},[
       h("div",{class:"t",text:tm}),
       bk.length?h("div",{class:"c"},[h("div",{text:x.t+" tav · "+x.p+" pers."}),h("span",{class:"meter",title:"In sala: "+inRoom+" su "+cap},[h("i",{style:"width:"+pct+"%"})]),h("div",{class:"muted",text:"in sala "+inRoom+" su "+cap})]):h("div",{class:"c muted",text:inRoom?"in sala "+inRoom:"—"}),
-      h("div",{class:"tbls"},bk.map(function(b){return h("span",{class:"tbl"+(b.arrival==="in"?" in":b.arrival==="noshow"?" ns":"")+(blFind(b)?" bl":""),title:[b.name,b.phone,b.notes].filter(Boolean).join(" · ")},[h("b",{text:String(b.party)}),document.createTextNode((blFind(b)?"⚠ ":"")+(b.arrival==="in"?"✓ ":"")+(SRC[b.source]?SRC[b.source].split(" ")[0]+" ":"")+(b.name||"Ospite")+(b.notes?" ✎":""))])}))
+      h("div",{class:"tbls"},bk.map(function(b){return h("span",{class:"tbl"+(b.arrival==="in"?" in":b.arrival==="noshow"?" ns":"")+(blFind(b)?" bl":""),title:[b.name,partyTxt(b,"it"),b.phone,b.notes].filter(Boolean).join(" · ")},[h("b",{text:String(b.party)}),document.createTextNode((blFind(b)?"⚠ ":"")+(b.arrival==="in"?"✓ ":"")+(SRC[b.source]?SRC[b.source].split(" ")[0]+" ":"")+(b.name||"Ospite")+(kidsOf(b)?" 🧒"+kidsOf(b):"")+(b.notes?" ✎":""))])}))
     ]));
   });
   body.append(tl);
@@ -1952,14 +1976,15 @@ async function manualBook(ev){
   ev.preventDefault();if(!db)return;
   var m=el("mb-msg"),d=el("mb-date").value,tm=el("mb-time").value,p=+el("mb-party").value||0,name=el("mb-name").value.trim(),email=el("mb-email").value.trim();
   if(!d||!/^\d\d:\d\d$/.test(tm)||p<1||!name){m.textContent="Servono data, ora, persone e nome.";return}
+  var k=Math.round(+el("mb-kids").value||0);if(k<0||(p>=1&&k>=p)){m.textContent="I bambini 6–11 sono già contati nelle persone: devono essere meno delle persone (almeno un adulto).";return}
   var src=el("mb-src").value,send=el("mb-send").checked&&!!email;
   var g=guests(d,"dinner")+p,pend=svcOf(tm)==="dinner"&&dinnerState(d)!=="confirmed"&&g<S.settings.minGuests;
   el("mb-save").disabled=true;m.textContent="Salvo…";
   try{
-    var r=await db.collection("bookings").add({date:d,time:tm,party:p,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,pending:pend,marketing:el("mb-mkt").checked||undefined});
+    var r=await db.collection("bookings").add({date:d,time:tm,party:p,kids:k,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,pending:pend,marketing:el("mb-mkt").checked||undefined});
     if(src==="walkin"&&d===today()&&r&&r.id)try{await db.doc("bookings/"+r.id).update({arrival:"in",arrivalAt:new Date().toISOString()})}catch(e){}
-    m.textContent="✓ "+name+", "+fmtDay(d)+" alle "+tm+", "+p+" pers. ("+SRC[src]+")"+(send?" · email inviata all'ospite":"");
-    ["mb-name","mb-phone","mb-email","mb-notes"].forEach(function(k){el(k).value=""});el("mb-mkt").checked=false;el("mb-party").value=2;
+    m.textContent="✓ "+name+", "+fmtDay(d)+" alle "+tm+", "+p+" pers."+(k?" (di cui "+k+(k===1?" bambino":" bambini")+")":"")+" ("+SRC[src]+")"+(send?" · email inviata all'ospite":"");
+    ["mb-name","mb-phone","mb-email","mb-notes"].forEach(function(k){el(k).value=""});el("mb-mkt").checked=false;el("mb-party").value=2;el("mb-kids").value=0;
     S.selDay=d;S.plRef=d;
     if(src==="walkin"&&d===today())setTimeout(function(){setSp("today")},600);
   }catch(e){m.textContent="Non salvata: "+((e&&e.message)||e)}
@@ -1969,7 +1994,7 @@ async function manualBook(ev){
 var ED=null;
 function openEdit(b){
   ED=b;el("ed-title").textContent="Modifica prenotazione · "+(b.name||"Ospite");
-  el("ed-date").value=b.date;el("ed-time").value=b.time;el("ed-party").value=b.party;el("ed-name").value=b.name||"";el("ed-phone").value=b.phone||"";el("ed-email").value=b.email||"";
+  el("ed-date").value=b.date;el("ed-time").value=b.time;el("ed-party").value=b.party;el("ed-kids").value=kidsOf(b);el("ed-name").value=b.name||"";el("ed-phone").value=b.phone||"";el("ed-email").value=b.email||"";
   el("ed-lang").value=b.lang||"it";el("ed-carta").value=+b.menuCarta||0;el("ed-tast").value=+b.menuTasting||0;el("ed-notes").value=b.notes||"";el("ed-status").value=b.status==="cancelled"?"cancelled":"active";
   el("ed-mail").checked=true;el("ed-msg").textContent="";el("ed-save").disabled=false;edInfo();
   el("eddlg").showModal();
@@ -1993,9 +2018,10 @@ function edInfo(){
 async function saveEdit(ev){
   ev.preventDefault();if(!db||!ED)return;var b=ED,m=el("ed-msg");
   var v={date:el("ed-date").value,time:el("ed-time").value,party:Math.round(+el("ed-party").value||0),name:el("ed-name").value.trim(),phone:el("ed-phone").value.trim(),email:el("ed-email").value.trim(),lang:el("ed-lang").value,notes:el("ed-notes").value.trim(),status:el("ed-status").value};
+  v.kids=Math.round(+el("ed-kids").value||0);if(v.kids<0||(v.party>=1&&v.kids>=v.party)){m.textContent="I bambini 6–11 sono già contati nelle persone: devono essere meno delle persone (almeno un adulto).";return}
   v.menuCarta=Math.max(0,Math.min(v.party,+el("ed-carta").value||0));v.menuTasting=Math.max(0,Math.min(v.party,+el("ed-tast").value||0));
   if(!v.date||!/^\d\d:\d\d$/.test(v.time)||v.party<1||!v.name){m.textContent="Servono data, ora, persone e nome.";return}
-  var data={};Object.keys(v).forEach(function(k){if(String(v[k])!==String(b[k]==null?(k==="menuCarta"||k==="menuTasting"?0:k==="status"?"active":k==="lang"?"it":""):b[k]))data[k]=v[k]});
+  var data={};Object.keys(v).forEach(function(k){if(String(v[k])!==String(b[k]==null?(k==="menuCarta"||k==="menuTasting"||k==="kids"?0:k==="status"?"active":k==="lang"?"it":""):b[k]))data[k]=v[k]});
   if(!Object.keys(data).length){m.textContent="Nessuna modifica.";return}
   if(data.date||data.time){data.movedAt=new Date().toISOString();var g=guests(v.date,"dinner")+(b.date===v.date&&svcOf(b.time)==="dinner"&&active(b)?0:v.party);data.pending=svcOf(v.time)==="dinner"&&dinnerState(v.date)!=="confirmed"&&g<S.settings.minGuests}
   if(data.status==="cancelled")data.cancelledAt=new Date().toISOString();
@@ -2004,7 +2030,7 @@ async function saveEdit(ev){
   var mail=el("ed-mail").checked&&!!v.email;
   try{
     await db.doc("bookings/"+b.id).update(data,{mail:mail});
-    var tell=mail&&(data.date||data.time||data.party||data.status||"menuCarta" in data||"menuTasting" in data||data.name||data.email);
+    var tell=mail&&(data.date||data.time||data.party||"kids" in data||data.status||"menuCarta" in data||"menuTasting" in data||data.name||data.email);
     m.textContent="✓ Salvata"+(tell?" · email inviata all'ospite":"");
     S.selDay=v.date;S.plRef=v.date;setTimeout(function(){el("eddlg").close()},700);
   }catch(e){m.textContent="Non salvata: "+((e&&e.message)||e);el("ed-save").disabled=false}
@@ -2066,7 +2092,7 @@ function persons(l){return l.reduce(function(a,b){return a+(+b.party||0)},0)}
 function lateBy(b,nm){return b.arrival?-1:nm-mins(b.time)}
 /* seated now: guests checked in whose table is still within the hold time from their arrival */
 function seatedNow(list,nm){var H=S.settings.holdMin||120;return persons(list.filter(function(b){if(b.arrival!=="in")return false;var a=b.arrivalAt?new Date(b.arrivalAt):null,m=a&&!isNaN(a)&&ymd(a)===b.date?a.getHours()*60+a.getMinutes():mins(b.time);return nm<m+H}))}
-function walkIn(){setSp("new");var n=nowMin(),r=Math.round(n/15)*15;el("mb-src").value="walkin";el("mb-date").value=today();el("mb-time").value=hm(Math.min(r,23*60+45));el("mb-party").value=2;el("mb-msg").textContent="";mbInfo();el("mb-name").focus()}
+function walkIn(){setSp("new");var n=nowMin(),r=Math.round(n/15)*15;el("mb-src").value="walkin";el("mb-date").value=today();el("mb-time").value=hm(Math.min(r,23*60+45));el("mb-party").value=2;el("mb-kids").value=0;el("mb-msg").textContent="";mbInfo();el("mb-name").focus()}
 /* today: phones get one card per table with a big «Sono arrivati»; from 900px the service is a timeline of tables with the chosen one in a side panel */
 var WIDE=window.matchMedia?matchMedia("(min-width:900px)"):{matches:false};
 if(WIDE.addEventListener)WIDE.addEventListener("change",function(){if(S.view==="staff")renderToday()});
@@ -2080,6 +2106,7 @@ function bkTags(b){var bl=blFind(b),t=[];
   if(bl)t.push(h("span",{class:"pill s-lastcall",text:"⚠ Lista nera · "+(bl.count||1)+" no show"}));
   if(b.notes)t.push(h("span",{class:"tg note",text:"✎ "+b.notes}));
   if(+b.party>=6)t.push(h("span",{class:"tg",text:"tavolo grande"}));
+  if(kidsOf(b))t.push(h("span",{class:"tg kid",text:"🧒 "+kidsOf(b)+(kidsOf(b)===1?" bambino":" bambini")+" 6–11"}));
   if(+b.menuTasting)t.push(h("span",{class:"tg",text:b.menuTasting+" degustazione"}));
   if(b.offer)t.push(h("span",{class:"tg",text:"🎁 "+b.offer}));
   if(b.discount)t.push(h("span",{class:"tg",text:"Sconto "+b.discount+"%"}));
@@ -2088,7 +2115,7 @@ function bkTags(b){var bl=blFind(b),t=[];
   if(b.example)t.push(h("span",{class:"tg",text:"prova"}));
   return t;
 }
-function hasInfo(b){return !!(b.notes||blFind(b)||b.offer||b.discount||b.eventTitle||+b.menuTasting||+b.party>=6)}
+function hasInfo(b){return !!(b.notes||blFind(b)||b.offer||b.discount||b.eventTitle||+b.menuTasting||+b.party>=6||kidsOf(b))}
 /* the arrival button: answers at once, then saves */
 function arriveBtn(b,cls){return h("button",{class:"bigb ok"+(cls?" "+cls:""),type:"button",text:"✓ Sono arrivati",onclick:function(){this.disabled=true;this.textContent="Salvo…";b.arrival="in";b.arrivalAt=new Date().toISOString();setArrival(Object.assign({},b,{arrival:""}),"in").then(renderToday)}})}
 function undoBtn(b,cls){return h("button",{class:"bigb"+(cls?" "+cls:""),type:"button",text:"Togli il segno",title:b.arrival==="noshow"?"Togli il no show":"Non sono ancora arrivati",onclick:function(){this.disabled=true;var prev=b.arrival;b.arrival="";setArrival(Object.assign({},b,{arrival:prev}),"").then(renderToday)}})}
@@ -2109,7 +2136,7 @@ function bkDetail(b,nm,inSheet){
   var tags=bkTags(b);
   return h("div",{class:"bkd"},[
     h("div",{class:"stack",style:"gap:.35rem"},[h("span",{class:"small muted num",text:b.time+" · "+(svcOf(b.time)==="lunch"?"Pranzo":"Cena")}),h("h3",{text:b.name||"Ospite"}),
-      h("div",{class:"tags"},[h("span",{class:"pill s-idle num",text:b.party+(+b.party===1?" persona":" persone")}),bkStatus(b,nm)])]),
+      h("div",{class:"tags"},[h("span",{class:"pill s-idle num",text:b.party+(+b.party===1?" persona":" persone")+(kidsOf(b)?" · "+splitTxt(b,"it"):"")}),bkStatus(b,nm)])]),
     tags.length?h("div",{class:"tags"},tags):null,
     kv.childNodes.length?kv:null,
     acts
@@ -2122,7 +2149,7 @@ function bkCard(b,nm){
   var late=!b.arrival&&lateBy(b,nm)>=LATE_MIN,tags=bkTags(b);
   return h("div",{class:"bk"+(b.arrival==="in"?" done":b.arrival==="noshow"?" ns":late?" late":"")},[
     h("div",{class:"bk-top"},[h("div",{class:"stack",style:"gap:.3rem;min-width:0"},[h("div",{class:"nm",text:b.name||"Ospite"}),h("div",{class:"tags"},[bkStatus(b,nm)])]),
-      h("div",{class:"bk-p",title:b.party+" persone"},[String(b.party),h("small",{text:"pers."})])]),
+      h("div",{class:"bk-p",title:partyTxt(b,"it")},[String(b.party),h("small",{text:kidsOf(b)?"di cui "+kidsOf(b)+" bamb.":"pers."})])]),
     tags.length?h("div",{class:"tags"},tags):null,
     h("div",{class:"bk-acts"},[b.arrival?undoBtn(b):arriveBtn(b),h("button",{class:"bigb",type:"button","aria-label":"Dettagli, modifica e no show",text:"⋯",onclick:function(){openBk(b)}})])
   ]);
@@ -2161,7 +2188,7 @@ function renderToday(){
   var kn=[];
   S.events.filter(function(e){return e.date===d}).forEach(function(e){kn.push(["✦","Evento: "+e.title_it+(e.time&&!e.allDay?" alle "+e.time:"")])});
   late.forEach(function(b){kn.push(["⏱",b.time+" "+(b.name||"Ospite")+" ("+b.party+") in ritardo di "+lateBy(b,nm)+" min"+(b.phone?" · "+b.phone:"")])});
-  sl.filter(function(b){return !b.arrival}).forEach(function(b){var bl=blFind(b),who=b.time+" "+(b.name||"Ospite")+" ("+b.party+")";
+  sl.filter(function(b){return !b.arrival}).forEach(function(b){var bl=blFind(b),who=b.time+" "+(b.name||"Ospite")+" ("+b.party+(kidsOf(b)?", di cui "+kidsOf(b)+(kidsOf(b)===1?" bambino":" bambini"):"")+")";
     if(bl)kn.push(["⚠",who+": in lista nera, "+(bl.count||1)+" no show"]);
     if(b.notes)kn.push(["✎",who+": "+b.notes]);
     if(+b.party>=6)kn.push(["👥",who+": tavolo grande, prepara per tempo"]);
@@ -2183,7 +2210,7 @@ function renderToday(){
       g[tm].forEach(function(b){box.append(bkCard(b,nm))})});
   }else{
     dash.append(h("div",{class:"tdkpi"},[
-      kpi2(persons(arr)+"/"+persons(sl),"persone arrivate",arr.length+" su "+sl.length+" tavoli",arr.length&&!wait.length?"good":""),
+      kpi2(persons(arr)+"/"+persons(sl),"persone arrivate",arr.length+" su "+sl.length+" tavoli"+(kidsSum(sl)?" · "+kidsSum(sl)+(kidsSum(sl)===1?" bambino":" bambini")+" 6–11":""),arr.length&&!wait.length?"good":""),
       kpi2(persons(wait),"da arrivare",wait.length+(wait.length===1?" tavolo":" tavoli")),
       kpi2(seatedNow(list,nm)+"/"+cap,"in sala ora","posti di oggi "+cap),
       kpi2(late.length?late.length:persons(soon),late.length?(late.length===1?"tavolo in ritardo":"tavoli in ritardo"):"in arrivo entro 1 ora",late.length?"oltre "+LATE_MIN+" min":next?"prossimo "+next.time+" · "+(next.name||"Ospite"):"nessun altro arrivo",late.length?"hot":"")]));
@@ -2318,7 +2345,7 @@ function renderDay(){
     var tb=h("tbody");
     list.forEach(function(b){
       tb.append(h("tr",{},[
-        h("td",{class:"num",text:b.time}),h("td",{text:svcOf(b.time)==="dinner"?"Cena":"Pranzo"}),h("td",{class:"num",text:String(b.party)}),h("td",{class:"small",text:(b.menuTasting!=null||b.menuCarta!=null)?("Carta "+(+b.menuCarta||0)+" · Degust. "+(+b.menuTasting||0)):"—"}),
+        h("td",{class:"num",text:b.time}),h("td",{text:svcOf(b.time)==="dinner"?"Cena":"Pranzo"}),h("td",{class:"num"},[String(b.party),kidsOf(b)?h("div",{class:"small muted",text:splitTxt(b,"it")}):null]),h("td",{class:"small",text:(b.menuTasting!=null||b.menuCarta!=null)?("Carta "+(+b.menuCarta||0)+" · Degust. "+(+b.menuTasting||0)):"—"}),
         h("td",{},[h("div",{text:b.name||""}),blFind(b)?h("span",{class:"pill s-closed",text:"⚠ Lista nera · "+(blFind(b).count||1)+" no show"}):null,h("div",{class:"small muted",text:[b.phone,b.email].filter(Boolean).join(" · ")})]),
         h("td",{class:"small",text:[b.notes,b.offer?"Offerta: "+b.offer:"",b.discount?"Sconto "+b.discount+"%":"",b.eventTitle?"Evento: "+b.eventTitle:"",b.retained?"Spostata invece di annullare":"",b.source==="assistant"?"Via assistente":"",SRC[b.source]||"",b.insight?"Cosa cercava: "+b.insight:""].filter(Boolean).join(" · ")}),
         ro?h("td",{class:"small muted",text:b.emailSentAt?"Email inviata":"—"}):h("td",{},[b.status==="cancelled"||!b.email?null:h("a",{class:"btn small"+(b.emailSentAt?" ghost":""),style:"display:inline-block;text-decoration:none;margin-bottom:.3rem",href:mailtoFor(b),text:b.emailSentAt?"✉ Rinvia":"✉ Conferma",onclick:function(ev){if(window.DVOR_RESEND){ev.preventDefault();DVOR_RESEND(b,this)}else markMailed(b)}}),b.emailSentAt?h("div",{class:"small muted",text:"Email inviata"}):null,b.reminderSentAt&&b.reminderFor===b.date+" "+b.time?h("div",{class:"small muted",text:"⏰ Promemoria inviato"}):b.reminderError?h("div",{class:"small",style:"color:var(--bad)",text:"Promemoria non partito"}):null]),
@@ -2327,6 +2354,8 @@ function renderDay(){
     });
     var tl=list.filter(function(b){return active(b)&&svcOf(b.time)==="lunch"}).reduce(function(x,b){return x+(+b.menuTasting||0)},0),td=list.filter(function(b){return active(b)&&svcOf(b.time)==="dinner"}).reduce(function(x,b){return x+(+b.menuTasting||0)},0);
     box.append(h("p",{class:"small",text:"Menù degustazione: "+tl+" a pranzo, "+td+" a cena."}));
+    var act=list.filter(active),kl=kidsSum(act.filter(function(b){return svcOf(b.time)==="lunch"})),kd=kidsSum(act.filter(function(b){return svcOf(b.time)==="dinner"}));
+    if(kl||kd)box.append(h("p",{class:"small",text:"Bambini 6–11 (già contati nei coperti): "+kl+" a pranzo, "+kd+" a cena."}));
     box.append(h("p",{class:"small muted",text:"L\'email parte da sola a ogni prenotazione, con il file per il calendario. Per le cene in attesa il cliente riceve «prenotazione ricevuta»: quando la cena è confermata premi ✉ Conferma e parte l'email di conferma."}));
     box.append(h("div",{class:"tablewrap"},[h("table",{},[h("thead",{},[h("tr",{},["Ora","Servizio","Pers.","Menù","Ospite","Note","Email","Arrivo"].map(function(x){return h("th",{text:x})}))]),tb])]));
   }
@@ -2480,7 +2509,7 @@ function openEvent(e){
   var so=evSoldOut(e);d.classList.toggle("evxd",!!e.cancelled);d.classList.toggle("evsod",so);var ob=d.querySelector(":scope>.rib");if(ob)ob.remove();if(e.cancelled)d.prepend(evRib());else if(so)d.prepend(h("span",{class:"rib",text:"Sold out"}));
   el("evd-so").hidden=el("evd-wait").hidden=!so||e.date<today();el("evd-so").textContent=wt("soText");el("evd-wait").textContent=wt("join");el("evd-wait").onclick=function(){d.close();showWaitlist(e)};
   el("evd-when").textContent=evWhen(e);el("evd-title").textContent=evTitle(e);
-  el("evd-price").textContent=e.price||"";el("evd-price").hidden=!e.price;
+  var evp=[e.price||"",e.priceKids?t("kidsPrice")+" "+e.priceKids:""].filter(Boolean).join(" · ");el("evd-price").textContent=evp;el("evd-price").hidden=!evp;
   el("evd-desc").textContent=evDesc(e);
   var a=el("evd-link");a.href=e.link||evPageUrl(e);a.hidden=false;
   if(d.showModal)d.showModal();else d.setAttribute("open","");
@@ -2632,7 +2661,7 @@ function evLinkRow(e){
 function editEvent(e){
   S.editEv=e;el("ev-form-title").textContent="Modifica evento";el("e-cancel").hidden=false;
   el("e-title-it").value=e.title_it||"";el("e-title-en").value=e.title_en||"";el("e-date").value=e.date||"";el("e-time").value=e.allDay?"":(e.time||"");el("e-allday").checked=!!e.allDay;el("e-open-l").checked=!!e.openLunch;el("e-open-d").checked=!!e.openDinner;el("e-canc").checked=!!e.cancelled;el("e-so").checked=!!e.soldOut;el("e-time").disabled=!!e.allDay;
-  el("e-price").value=e.price||"";el("e-desc-it").value=e.desc_it||"";el("e-desc-en").value=e.desc_en||"";el("e-sum-it").value=e.summary_it||"";el("e-sum-en").value=e.summary_en||"";evSumN();el("e-link").value=e.link||"";el("e-img").value="";S.evImgs=evImgs(e).map(function(id){return {id:id}});renderEvImgs();
+  el("e-price").value=e.price||"";el("e-price-kids").value=e.priceKids||"";el("e-desc-it").value=e.desc_it||"";el("e-desc-en").value=e.desc_en||"";el("e-sum-it").value=e.summary_it||"";el("e-sum-en").value=e.summary_en||"";evSumN();el("e-link").value=e.link||"";el("e-img").value="";S.evImgs=evImgs(e).map(function(id){return {id:id}});renderEvImgs();
   el("ev-form").scrollIntoView({behavior:"smooth",block:"start"});
 }
 /* le immagini nel modulo: quelle già salvate ({id}) e quelle appena scelte ({file,url}), caricate quando premi «Salva evento» */
@@ -2671,7 +2700,7 @@ async function delEvent(e,btn){
 }
 el("ev-form").addEventListener("submit",async function(ev){
   ev.preventDefault();var m=el("e-msg");if(!db)return;
-  var v={title_it:el("e-title-it").value.trim(),title_en:el("e-title-en").value.trim(),date:el("e-date").value,allDay:el("e-allday").checked,openLunch:el("e-open-l").checked,openDinner:el("e-open-d").checked,cancelled:el("e-canc").checked,soldOut:el("e-so").checked,time:el("e-allday").checked?"":el("e-time").value,price:el("e-price").value.trim(),desc_it:el("e-desc-it").value.trim(),summary_it:el("e-sum-it").value.trim().slice(0,160),summary_en:el("e-sum-en").value.trim().slice(0,160),desc_en:el("e-desc-en").value.trim(),link:el("e-link").value.trim()};
+  var v={title_it:el("e-title-it").value.trim(),title_en:el("e-title-en").value.trim(),date:el("e-date").value,allDay:el("e-allday").checked,openLunch:el("e-open-l").checked,openDinner:el("e-open-d").checked,cancelled:el("e-canc").checked,soldOut:el("e-so").checked,time:el("e-allday").checked?"":el("e-time").value,price:el("e-price").value.trim(),priceKids:el("e-price-kids").value.trim(),desc_it:el("e-desc-it").value.trim(),summary_it:el("e-sum-it").value.trim().slice(0,160),summary_en:el("e-sum-en").value.trim().slice(0,160),desc_en:el("e-desc-en").value.trim(),link:el("e-link").value.trim()};
   if(!v.title_it||!v.date){m.textContent="Servono almeno titolo e data.";return}
   if(v.link&&!/^https:\/\//.test(v.link)){m.textContent="Il link deve iniziare con https://";return}
   el("e-save").disabled=true;m.textContent="Salvo…";

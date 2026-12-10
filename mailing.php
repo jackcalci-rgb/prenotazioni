@@ -22,7 +22,7 @@ function campNewToken(): string { return bin2hex(random_bytes(12)); }
 function campT(string $lang): array {
   $T = [
     'it' => ['why' => 'Ricevi questa email perché sei ospite di Osteria Dvor e hai scelto di ricevere le nostre novità.', 'unsub' => 'Disiscriviti', 'pre_unsub' => 'Non vuoi più riceverle?',
-      'book' => 'Prenota il tuo tavolo', 'event' => 'Scopri e prenota', 'friend' => '',
+      'book' => 'Prenota il tuo tavolo', 'event' => 'Scopri e prenota', 'kidsP' => 'Bambini 6–11 anni:', 'friend' => '',
       'u_title' => 'Disiscrizione', 'u_ask' => 'Vuoi smettere di ricevere le email con le novità di Osteria Dvor all\'indirizzo {e}?', 'u_btn' => 'Sì, disiscrivimi',
       'u_done' => 'Fatto: non riceverai più le nostre email con novità e offerte all\'indirizzo {e}. Le conferme delle tue prenotazioni continueranno ad arrivare.',
       'u_again' => 'Ti sei disiscritto per sbaglio?', 'u_re' => 'Iscrivimi di nuovo', 'u_back' => 'Sei di nuovo iscritto. Grazie, a presto da Dvor!',
@@ -34,7 +34,7 @@ function campT(string $lang): array {
       's_conf' => 'Iscrizione confermata. Benvenuto da Dvor!', 's_err' => 'Controlla l\'indirizzo email e riprova.',
       'c_subj' => 'Conferma la tua iscrizione · Osteria Dvor', 'c_h' => 'Conferma l\'iscrizione', 'c_body' => 'Tocca il pulsante per ricevere le novità di Osteria Dvor. Se non sei stato tu, ignora questa email: senza conferma non ti scriveremo.', 'c_btn' => 'Confermo, iscrivimi'],
     'en' => ['why' => 'You are receiving this email because you are a guest of Osteria Dvor and chose to hear our news.', 'unsub' => 'Unsubscribe', 'pre_unsub' => 'No longer want these emails?',
-      'book' => 'Book your table', 'event' => 'Find out more and book',
+      'book' => 'Book your table', 'event' => 'Find out more and book', 'kidsP' => 'Children aged 6–11:',
       'u_title' => 'Unsubscribe', 'u_ask' => 'Stop receiving news emails from Osteria Dvor at {e}?', 'u_btn' => 'Yes, unsubscribe me',
       'u_done' => 'Done: you will no longer receive our news and offers at {e}. Confirmations of your bookings will still arrive.',
       'u_again' => 'Unsubscribed by mistake?', 'u_re' => 'Subscribe me again', 'u_back' => 'You are subscribed again. Thank you, see you soon at Dvor!',
@@ -46,7 +46,7 @@ function campT(string $lang): array {
       's_conf' => 'Subscription confirmed. Welcome to Dvor!', 's_err' => 'Please check the email address and try again.',
       'c_subj' => 'Confirm your subscription · Osteria Dvor', 'c_h' => 'Confirm your subscription', 'c_body' => 'Tap the button to receive news from Osteria Dvor. If this was not you, ignore this email: without confirmation we will not write to you.', 'c_btn' => 'Yes, subscribe me'],
     'de' => ['why' => 'Sie erhalten diese E-Mail, weil Sie Gast der Osteria Dvor sind und unsere Neuigkeiten erhalten möchten.', 'unsub' => 'Abmelden', 'pre_unsub' => 'Keine E-Mails mehr erhalten?',
-      'book' => 'Tisch reservieren', 'event' => 'Mehr erfahren und reservieren',
+      'book' => 'Tisch reservieren', 'event' => 'Mehr erfahren und reservieren', 'kidsP' => 'Kinder 6–11 Jahre:',
       'u_title' => 'Abmelden', 'u_ask' => 'Keine Neuigkeiten der Osteria Dvor mehr an {e} erhalten?', 'u_btn' => 'Ja, abmelden',
       'u_done' => 'Erledigt: Sie erhalten keine Neuigkeiten und Angebote mehr an {e}. Bestätigungen Ihrer Reservierungen kommen weiterhin.',
       'u_again' => 'Aus Versehen abgemeldet?', 'u_re' => 'Wieder anmelden', 'u_back' => 'Sie sind wieder angemeldet. Danke, bis bald im Dvor!',
@@ -58,7 +58,7 @@ function campT(string $lang): array {
       's_conf' => 'Anmeldung bestätigt. Willkommen im Dvor!', 's_err' => 'Bitte prüfen Sie die E-Mail-Adresse.',
       'c_subj' => 'Anmeldung bestätigen · Osteria Dvor', 'c_h' => 'Anmeldung bestätigen', 'c_body' => 'Tippen Sie auf die Schaltfläche, um Neuigkeiten der Osteria Dvor zu erhalten. Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.', 'c_btn' => 'Ja, anmelden'],
     'sl' => ['why' => 'To e-pošto prejemate, ker ste gost Osteria Dvor in ste želeli prejemati naše novice.', 'unsub' => 'Odjava', 'pre_unsub' => 'Ne želite več prejemati teh sporočil?',
-      'book' => 'Rezervirajte mizo', 'event' => 'Več in rezervacija',
+      'book' => 'Rezervirajte mizo', 'event' => 'Več in rezervacija', 'kidsP' => 'Otroci 6–11 let:',
       'u_title' => 'Odjava', 'u_ask' => 'Ne želite več prejemati novic Osteria Dvor na {e}?', 'u_btn' => 'Da, odjavi me',
       'u_done' => 'Opravljeno: novic in ponudb na {e} ne boste več prejemali. Potrditve rezervacij bodo še naprej prihajale.',
       'u_again' => 'Ste se odjavili pomotoma?', 'u_re' => 'Ponovno me prijavi', 'u_back' => 'Ponovno ste prijavljeni. Hvala, se vidimo v Dvoru!',
@@ -70,7 +70,7 @@ function campT(string $lang): array {
       's_conf' => 'Prijava potrjena. Dobrodošli v Dvoru!', 's_err' => 'Preverite e-poštni naslov.',
       'c_subj' => 'Potrdite prijavo · Osteria Dvor', 'c_h' => 'Potrdite prijavo', 'c_body' => 'Dotaknite se gumba za prejemanje novic Osteria Dvor. Če to niste bili vi, sporočilo prezrite.', 'c_btn' => 'Da, prijavi me'],
     'nl' => ['why' => 'Je ontvangt deze e-mail omdat je gast bent van Osteria Dvor en ons nieuws wilde ontvangen.', 'unsub' => 'Afmelden', 'pre_unsub' => 'Wil je deze e-mails niet meer?',
-      'book' => 'Reserveer je tafel', 'event' => 'Meer info en reserveren',
+      'book' => 'Reserveer je tafel', 'event' => 'Meer info en reserveren', 'kidsP' => 'Kinderen 6–11 jaar:',
       'u_title' => 'Afmelden', 'u_ask' => 'Geen nieuws van Osteria Dvor meer ontvangen op {e}?', 'u_btn' => 'Ja, meld me af',
       'u_done' => 'Klaar: je ontvangt geen nieuws en aanbiedingen meer op {e}. Bevestigingen van je reserveringen blijven komen.',
       'u_again' => 'Per ongeluk afgemeld?', 'u_re' => 'Meld me weer aan', 'u_back' => 'Je bent weer aangemeld. Bedankt, tot snel bij Dvor!',
@@ -233,6 +233,7 @@ function campRender(array $camp, array $r, array $C, string $tok, bool $preview 
         $ev = campEventDoc((string)($b['id'] ?? '')); if (!$ev) break;
         $pick = fn($k) => trim((string)($ev[$k . '_' . $lang] ?? '')) ?: (trim((string)($ev[$k . '_' . ($lang === 'it' ? 'it' : 'en')] ?? '')) ?: trim((string)($ev[$k . '_it'] ?? '')));
         $title = $pick('title'); $desc = $pick('desc'); $day = campEventDay($ev, $lang);
+        $price = trim(implode(' · ', array_filter([trim((string)($ev['price'] ?? '')), trim((string)($ev['priceKids'] ?? '')) !== '' ? $T['kidsP'] . ' ' . trim((string)$ev['priceKids']) : ''], 'strlen')));
         $short = mb_strlen($desc) > 420 ? rtrim(mb_substr($desc, 0, 400)) . '…' : $desc;
         $link = eventPageUrl($C, (string)$b['id'], $ev); // the event's own page: photo, details and «Prenota»
         $img = !empty($ev['imageId']) ? '<img src="' . $h($base . '/uploads/' . $ev['imageId']) . '" width="522" alt="' . $h($title) . '" style="display:block;width:100%;max-width:522px;height:auto;border:0;border-radius:12px 12px 0 0">' : '';
@@ -242,9 +243,9 @@ function campRender(array $camp, array $r, array $C, string $tok, bool $preview 
           . ($day ? '<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:' . $muted . '">' . $h($day) . '</div>' : '')
           . '<div style="margin:6px 0 8px;font-size:22px;line-height:1.3;font-weight:600;color:' . $ink . '">' . $h($title) . '</div>'
           . ($short !== '' ? '<p style="margin:0 0 10px;font-size:15px;line-height:1.55">' . nl2br($h($short), false) . '</p>' : '')
-          . (!empty($ev['price']) ? '<p style="margin:0 0 12px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:' . $muted . '">' . $h($ev['price']) . '</p>' : '')
+          . ($price !== '' ? '<p style="margin:0 0 12px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:' . $muted . '">' . $h($price) . '</p>' : '')
           . $btn($link, $T['event'], 'left') . '</td></tr></table></td></tr>';
-        $txt .= mb_strtoupper($title) . ($day ? "\n$day" : '') . "\n$short\n" . (!empty($ev['price']) ? $ev['price'] . "\n" : '') . $T['event'] . ': ' . campUtm($link, $code) . "\n\n"; break;
+        $txt .= mb_strtoupper($title) . ($day ? "\n$day" : '') . "\n$short\n" . ($price !== '' ? $price . "\n" : '') . $T['event'] . ': ' . campUtm($link, $code) . "\n\n"; break;
       case 'divider':
         $rows .= '<tr><td style="padding:12px 28px"><div style="border-top:1px solid ' . $line . ';font-size:0;line-height:0">&nbsp;</div></td></tr>'; $txt .= "———\n\n"; break;
       case 'spacer':
