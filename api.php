@@ -16,8 +16,20 @@ set_exception_handler(function (Throwable $e) {
 const COLLS = ['bookings', 'events', 'overrides', 'settings', 'blacklist', 'waitlist'];
 const STAFF_ONLY = ['blacklist', 'waitlist']; // staff only, also for reading
 const GUEST_FIELDS = ['date', 'time', 'party', 'status', 'createdAt', 'source'];
-const GUEST_UPDATABLE = ['status', 'cancelledAt', 'date', 'time', 'movedAt', 'retained', 'party', 'notes', 'menuCarta', 'menuTasting', 'pending', 'editedAt'];
+const GUEST_UPDATABLE = ['status', 'cancelledAt', 'date', 'time', 'movedAt', 'retained', 'party', 'kids', 'notes', 'menuCarta', 'menuTasting', 'pending', 'editedAt'];
 const GUEST_MAX_PARTY = 20; // same limit as the guest form; bigger tables go through the staff
+/* children aged 6-11: they take a seat like an adult, so they are counted in `party`; `kids` only says how many of them are children.
+   At least one adult per table. Under 6 is handled by the staff in the room (the guest writes it in the notes). */
+function kidsFor($kids, int $party): int { return max(0, min(max(0, $party - 1), (int)$kids)); }
+/* «4 persone (2 adulti + 2 bambini 6–11)» in the booking's language, for emails, calendar and notifications */
+function partyText(array $b, bool $long = true): string {
+  $t = L($b); $p = (int)($b['party'] ?? 0); $k = kidsFor($b['kids'] ?? 0, $p);
+  if (!$k) return $p . ' ' . $t['people'];
+  $a = $p - $k; $w = $t['kidw']; // [adult, adults, child, children, age]
+  $txt = $w[0] === '' ? $w[1] . ': ' . $a . ', ' . $w[3] . ($long ? ' ' . $w[4] : '') . ': ' . $k // Slovenian: no plural forms to get wrong
+    : $a . ' ' . $w[$a === 1 ? 0 : 1] . ' + ' . $k . ' ' . $w[$k === 1 ? 2 : 3] . ($long ? ' ' . $w[4] : '');
+  return $p . ' ' . $t['people'] . ' (' . $txt . ')';
+}
 
 function out($x, int $code = 200): void { http_response_code($code); echo json_encode($x, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $code, string $msg, int $http = 400): void { out(['error' => ['code' => $code, 'message' => $msg]], $http); }
@@ -261,31 +273,31 @@ function icsFor(array $b, array $C, string $method = 'PUBLISH', bool $cancel = f
 }
 function L(array $b): array {
   static $T = [
-    'it' => ['people' => 'persone', 'loc' => 'it_IT', 'ok' => 'Prenotazione confermata', 'rec' => 'Prenotazione ricevuta', 'mod' => 'Prenotazione modificata', 'body_mod' => 'abbiamo aggiornato la tua prenotazione:', 'manage' => 'Modifica o annulla', 'moved' => 'Prenotazione spostata', 'canc' => 'Prenotazione annullata',
+    'it' => ['people' => 'persone', 'kidw' => ['adulto', 'adulti', 'bambino', 'bambini', '6–11 anni'], 'loc' => 'it_IT', 'ok' => 'Prenotazione confermata', 'rec' => 'Prenotazione ricevuta', 'mod' => 'Prenotazione modificata', 'body_mod' => 'abbiamo aggiornato la tua prenotazione:', 'manage' => 'Modifica o annulla', 'moved' => 'Prenotazione spostata', 'canc' => 'Prenotazione annullata',
       'rem' => 'Promemoria', 'body_rem' => 'ti ricordiamo la tua prenotazione da Dvor:',
       'hi' => 'Ciao {n},', 'body_ok' => 'la tua prenotazione da Dvor è confermata:', 'body_rec' => 'abbiamo ricevuto la tua prenotazione da Dvor:', 'pending' => 'Ti confermiamo la cena via email il giorno prima.',
       'body_moved' => 'abbiamo spostato la tua prenotazione:', 'body_canc' => 'la tua prenotazione è stata annullata:',
       'add' => 'Aggiungila al tuo calendario', 'ics' => 'Oppure apri il file allegato (Apple, Outlook e altri calendari).', 'where' => 'Ci trovi in Via Castello 5, San Floriano del Collio (GO).',
       'change' => 'Per modifiche o disdette: tel. +39 0481 090740, WhatsApp +39 392 388 3900.', 'bye' => 'A presto!', 'at' => 'alle', 'tast' => 'Menù degustazione', 'carta' => 'Alla carta', 'disc' => 'Sconto del {p}% sul conto'],
-    'en' => ['people' => 'guests', 'loc' => 'en_GB', 'ok' => 'Booking confirmed', 'rec' => 'Booking received', 'mod' => 'Booking updated', 'body_mod' => 'we have updated your booking:', 'manage' => 'Change or cancel', 'moved' => 'Booking moved', 'canc' => 'Booking cancelled',
+    'en' => ['people' => 'guests', 'kidw' => ['adult', 'adults', 'child', 'children', 'aged 6–11'], 'loc' => 'en_GB', 'ok' => 'Booking confirmed', 'rec' => 'Booking received', 'mod' => 'Booking updated', 'body_mod' => 'we have updated your booking:', 'manage' => 'Change or cancel', 'moved' => 'Booking moved', 'canc' => 'Booking cancelled',
       'rem' => 'Reminder', 'body_rem' => 'a reminder of your table at Dvor:',
       'hi' => 'Hello {n},', 'body_ok' => 'your table at Dvor is confirmed:', 'body_rec' => 'we have received your booking at Dvor:', 'pending' => 'We will confirm the dinner by email the day before.',
       'body_moved' => 'we have moved your booking:', 'body_canc' => 'your booking has been cancelled:',
       'add' => 'Add it to your calendar', 'ics' => 'Or open the attached file (Apple, Outlook and other calendars).', 'where' => 'Find us at Via Castello 5, San Floriano del Collio (GO), Italy.',
       'change' => 'To change or cancel: tel. +39 0481 090740, WhatsApp +39 392 388 3900.', 'bye' => 'See you soon!', 'at' => 'at', 'tast' => 'Tasting menu', 'carta' => 'À la carte', 'disc' => '{p}% off your bill'],
-    'de' => ['people' => 'Personen', 'loc' => 'de_DE', 'ok' => 'Reservierung bestätigt', 'rec' => 'Reservierung erhalten', 'mod' => 'Reservierung geändert', 'body_mod' => 'wir haben Ihre Reservierung aktualisiert:', 'manage' => 'Ändern oder stornieren', 'moved' => 'Reservierung verschoben', 'canc' => 'Reservierung storniert',
+    'de' => ['people' => 'Personen', 'kidw' => ['Erwachsener', 'Erwachsene', 'Kind', 'Kinder', '6–11 Jahre'], 'loc' => 'de_DE', 'ok' => 'Reservierung bestätigt', 'rec' => 'Reservierung erhalten', 'mod' => 'Reservierung geändert', 'body_mod' => 'wir haben Ihre Reservierung aktualisiert:', 'manage' => 'Ändern oder stornieren', 'moved' => 'Reservierung verschoben', 'canc' => 'Reservierung storniert',
       'rem' => 'Erinnerung', 'body_rem' => 'wir erinnern Sie an Ihre Reservierung im Dvor:',
       'hi' => 'Hallo {n},', 'body_ok' => 'Ihr Tisch im Dvor ist bestätigt:', 'body_rec' => 'wir haben Ihre Reservierung im Dvor erhalten:', 'pending' => 'Das Abendessen bestätigen wir am Vortag per E-Mail.',
       'body_moved' => 'wir haben Ihre Reservierung verschoben:', 'body_canc' => 'Ihre Reservierung wurde storniert:',
       'add' => 'Zum Kalender hinzufügen', 'ics' => 'Oder öffnen Sie die angehängte Datei (Apple, Outlook und andere Kalender).', 'where' => 'Sie finden uns in der Via Castello 5, San Floriano del Collio (GO), Italien.',
       'change' => 'Änderungen oder Stornierung: Tel. +39 0481 090740, WhatsApp +39 392 388 3900.', 'bye' => 'Bis bald!', 'at' => 'um', 'tast' => 'Degustationsmenü', 'carta' => 'À la carte', 'disc' => '{p}% Rabatt auf die Rechnung'],
-    'sl' => ['people' => 'oseb', 'loc' => 'sl_SI', 'ok' => 'Rezervacija potrjena', 'rec' => 'Rezervacija prejeta', 'mod' => 'Rezervacija spremenjena', 'body_mod' => 'vašo rezervacijo smo posodobili:', 'manage' => 'Spremeni ali prekliči', 'moved' => 'Rezervacija prestavljena', 'canc' => 'Rezervacija preklicana',
+    'sl' => ['people' => 'oseb', 'kidw' => ['', 'odrasli', '', 'otroci', '6–11 let'], 'loc' => 'sl_SI', 'ok' => 'Rezervacija potrjena', 'rec' => 'Rezervacija prejeta', 'mod' => 'Rezervacija spremenjena', 'body_mod' => 'vašo rezervacijo smo posodobili:', 'manage' => 'Spremeni ali prekliči', 'moved' => 'Rezervacija prestavljena', 'canc' => 'Rezervacija preklicana',
       'rem' => 'Opomnik', 'body_rem' => 'spominjamo vas na vašo rezervacijo v Dvoru:',
       'hi' => 'Pozdravljeni {n},', 'body_ok' => 'vaša miza v Dvoru je potrjena:', 'body_rec' => 'prejeli smo vašo rezervacijo v Dvoru:', 'pending' => 'Večerjo vam potrdimo po e-pošti dan prej.',
       'body_moved' => 'vašo rezervacijo smo prestavili:', 'body_canc' => 'vaša rezervacija je preklicana:',
       'add' => 'Dodajte v koledar', 'ics' => 'Ali odprite priloženo datoteko (Apple, Outlook in drugi koledarji).', 'where' => 'Najdete nas na Via Castello 5, San Floriano del Collio (GO), Italija.',
       'change' => 'Za spremembe ali odpoved: tel. +39 0481 090740, WhatsApp +39 392 388 3900.', 'bye' => 'Se vidimo!', 'at' => 'ob', 'tast' => 'Degustacijski meni', 'carta' => 'À la carte', 'disc' => '{p}% popusta na račun'],
-    'nl' => ['people' => 'personen', 'loc' => 'nl_NL', 'ok' => 'Reservering bevestigd', 'rec' => 'Reservering ontvangen', 'mod' => 'Reservering gewijzigd', 'body_mod' => 'we hebben je reservering bijgewerkt:', 'manage' => 'Wijzigen of annuleren', 'moved' => 'Reservering verplaatst', 'canc' => 'Reservering geannuleerd',
+    'nl' => ['people' => 'personen', 'kidw' => ['volwassene', 'volwassenen', 'kind', 'kinderen', '6–11 jaar'], 'loc' => 'nl_NL', 'ok' => 'Reservering bevestigd', 'rec' => 'Reservering ontvangen', 'mod' => 'Reservering gewijzigd', 'body_mod' => 'we hebben je reservering bijgewerkt:', 'manage' => 'Wijzigen of annuleren', 'moved' => 'Reservering verplaatst', 'canc' => 'Reservering geannuleerd',
       'rem' => 'Herinnering', 'body_rem' => 'een herinnering aan je reservering bij Dvor:',
       'hi' => 'Hallo {n},', 'body_ok' => 'je tafel bij Dvor is bevestigd:', 'body_rec' => 'we hebben je reservering bij Dvor ontvangen:', 'pending' => 'We bevestigen het diner de dag ervoor per e-mail.',
       'body_moved' => 'we hebben je reservering verplaatst:', 'body_canc' => 'je reservering is geannuleerd:',
@@ -348,7 +360,7 @@ function guestMail(array $b, array $C, string $kind): array {
   $site = rtrim($C['site_url'] ?? 'https://www.osteriadvor.com', '/');
   $bookUrl = $C['booking_url'] ?? '';
   $day = dayLabel($b); $when = "$day {$t['at']} {$b['time']}";
-  $lines = [$b['party'] . ' ' . $t['people']];
+  $lines = [partyText($b)];
   if (!empty($b['menuTasting'])) $lines[] = $t['tast'] . ': ' . (int)$b['menuTasting'];
   if (!empty($b['menuCarta'])) $lines[] = $t['carta'] . ': ' . (int)$b['menuCarta'];
   if (!empty($b['discount']) && $kind !== 'canc') $lines[] = str_replace('{p}', (string)(int)$b['discount'], $t['disc']);
@@ -499,11 +511,12 @@ function notifyStaff(array $C, array $b, string $what): void {
   if (empty($C['notify_to'])) return;
   $bl = blacklisted($b);
   if ($bl) $what = '⚠ LISTA NERA (' . (int)($bl['count'] ?? 1) . ' no show) · ' . $what;
-  $txt = "$what\n\n{$b['date']} {$b['time']} · {$b['party']} persone\n{$b['name']} · {$b['phone']} · {$b['email']}\n"
+  $k = kidsFor($b['kids'] ?? 0, (int)$b['party']);
+  $txt = "$what\n\n{$b['date']} {$b['time']} · {$b['party']} persone" . ($k ? ' (' . ((int)$b['party'] - $k) . ' adulti + ' . $k . ' bambini 6–11)' : '') . "\n{$b['name']} · {$b['phone']} · {$b['email']}\n"
     . 'Menù: carta ' . (int)($b['menuCarta'] ?? 0) . ', degustazione ' . (int)($b['menuTasting'] ?? 0) . "\n"
     . (!empty($b['notes']) ? "Note: {$b['notes']}\n" : '') . (!empty($b['discount']) ? "Sconto {$b['discount']}%\n" : '') . (!empty($b['eventTitle']) ? "Evento: {$b['eventTitle']}\n" : '');
   foreach (array_filter(array_map('trim', explode(',', (string)$C['notify_to']))) as $to) {
-    try { sendMail($C, $to, ['subject' => "$what · {$b['date']} {$b['time']} · {$b['party']} pers. · {$b['name']}", 'text' => $txt]); logMail("staff ok $what {$b['id']} $to"); }
+    try { sendMail($C, $to, ['subject' => "$what · {$b['date']} {$b['time']} · {$b['party']} pers." . ($k ? " ($k bamb.)" : '') . " · {$b['name']}", 'text' => $txt]); logMail("staff ok $what {$b['id']} $to"); }
     catch (Throwable $e) { logMail("staff ERR {$b['id']} $to " . $e->getMessage()); }
   }
 }
@@ -550,6 +563,7 @@ function cleanBooking(array $x, bool $staff = false): array {
     'createdAt' => date('c'), 'source' => in_array($x['source'] ?? '', $staff ? ['assistant', 'form', 'phone', 'whatsapp', 'walkin'] : ['assistant', 'form'], true) ? $x['source'] : 'form',
     'pending' => !empty($x['pending']),
   ];
+  $b['kids'] = kidsFor($x['kids'] ?? 0, $b['party']);
   if (isset($x['marketing'])) $b['marketing'] = !empty($x['marketing']); // guest form: the marketing consent box; staff form: only when ticked
   if (is_array($x['utm'] ?? null)) { // campaign that brought the guest to the page (utm_*, gclid, fbclid)
     $u = [];
@@ -574,6 +588,7 @@ function guestEdit(array $d, array $old): ?array {
   if (array_key_exists('time', $d) && !preg_match('/^\d{2}:\d{2}$/', (string)$d['time'])) return null;
   if (array_key_exists('party', $d)) { $d['party'] = (int)$d['party']; if ($d['party'] < 1 || ($d['party'] > GUEST_MAX_PARTY && $d['party'] > (int)($old['party'] ?? 0))) return null; }
   $p = (int)($d['party'] ?? $old['party'] ?? 0);
+  if (array_key_exists('kids', $d) || array_key_exists('party', $d)) $d['kids'] = kidsFor($d['kids'] ?? $old['kids'] ?? 0, $p); // fewer people: never more children than seats
   foreach (['menuCarta', 'menuTasting'] as $k) if (array_key_exists($k, $d)) $d[$k] = max(0, min($p, (int)$d[$k]));
   if (array_key_exists('notes', $d)) $d['notes'] = mb_substr(trim((string)$d['notes']), 0, 1000);
   if (array_key_exists('pending', $d)) $d['pending'] = !empty($d['pending']);
@@ -586,6 +601,7 @@ function staffEditOk(array $d): bool {
   if (array_key_exists('date', $d) && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$d['date'])) return false;
   if (array_key_exists('time', $d) && !preg_match('/^\d{2}:\d{2}$/', (string)$d['time'])) return false;
   if (array_key_exists('party', $d) && ((int)$d['party'] < 1 || (int)$d['party'] > 200)) return false;
+  if (array_key_exists('kids', $d) && ((int)$d['kids'] < 0 || (int)$d['kids'] >= max(1, (int)($d['party'] ?? 200)))) return false;
   if (!empty($d['email']) && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) return false;
   return true;
 }
@@ -824,7 +840,7 @@ switch ($op) {
     if (($old['status'] ?? '') !== 'cancelled' && ($b['status'] ?? '') === 'cancelled') { $kind = 'canc'; $what = 'Prenotazione annullata'; }
     elseif (($old['status'] ?? '') === 'cancelled' && ($b['status'] ?? '') !== 'cancelled') { $kind = !empty($b['pending']) ? 'rec' : 'ok'; $what = 'Prenotazione riattivata'; }
     elseif (($b['status'] ?? '') !== 'cancelled' && $diff(['date', 'time'])) { $kind = 'moved'; $what = 'Prenotazione spostata'; }
-    elseif (($b['status'] ?? '') !== 'cancelled' && $diff(['party', 'menuCarta', 'menuTasting', 'name', 'email'])) { $kind = 'mod'; $what = 'Prenotazione modificata'; }
+    elseif (($b['status'] ?? '') !== 'cancelled' && $diff(['party', 'kids', 'menuCarta', 'menuTasting', 'name', 'email'])) { $kind = 'mod'; $what = 'Prenotazione modificata'; }
     elseif (!$staff && $diff(['notes'])) $what = 'Note modificate'; // nothing for the guest's email, but the staff should know
     if ($kind === 'canc') waitOnCancel($C, $b); // a place freed up on a sold-out event: the staff gets the waiting list
     if ($what !== '' && !$staff) { notifyStaff($C, $b, $what . ' dal cliente'); pushStaff($C, $b, ucfirst(str_replace('Prenotazione ', '', $what)), 'change'); }

@@ -35,7 +35,7 @@ if (isset($_GET['json'])) {
       'title_it' => (string)($ev['title_it'] ?? ''), 'title_en' => (string)($ev['title_en'] ?? ''),
       'desc_it' => (string)($ev['desc_it'] ?? ''), 'desc_en' => (string)($ev['desc_en'] ?? ''),
       'summary_it' => (string)($ev['summary_it'] ?? ''), 'summary_en' => (string)($ev['summary_en'] ?? ''),
-      'price' => (string)($ev['price'] ?? ''), 'flyer' => evImg($base, $ev), 'flyer2' => evImgs($base, $ev)[1] ?? '', 'flyers' => evImgs($base, $ev),
+      'price' => (string)($ev['price'] ?? ''), 'priceKids' => (string)($ev['priceKids'] ?? ''), 'flyer' => evImg($base, $ev), 'flyer2' => evImgs($base, $ev)[1] ?? '', 'flyers' => evImgs($base, $ev),
       'link' => eventBookUrl($C, $id, $ev), 'page' => eventPageUrl($C, $id, $ev), 'source' => 'prenota', 'cancelled' => !empty($ev['cancelled']), 'soldOut' => !empty($ev['soldOut']) && empty($ev['cancelled']),
     ];
   }
@@ -49,10 +49,10 @@ $l = (string)($_GET['l'] ?? $_GET['lang'] ?? '');
 if (!preg_match('/^(it|en|de|sl|nl)$/', $l)) $l = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'it'), 0, 2));
 $lang = $l === 'it' || !preg_match('/^(en|de|sl|nl)$/', $l) ? 'it' : 'en'; // the event form has Italian and English
 $T = [
-  'it' => ['book' => 'Prenota il tuo posto', 'all' => 'Tutti gli eventi', 'at' => 'ore', 'allDay' => 'tutto il giorno', 'past' => 'Questo evento si è già svolto.', 'share' => 'Condividi', 'copy' => 'Copia link', 'copied' => 'Link copiato',
+  'it' => ['kidsP' => 'Bambini 6–11 anni:', 'book' => 'Prenota il tuo posto', 'all' => 'Tutti gli eventi', 'at' => 'ore', 'allDay' => 'tutto il giorno', 'past' => 'Questo evento si è già svolto.', 'share' => 'Condividi', 'copy' => 'Copia link', 'copied' => 'Link copiato',
     'so' => 'Sold out', 'soText' => 'I posti per questo evento sono esauriti. Iscriviti alla lista d\'attesa: se qualcuno disdice ti contattiamo noi, in ordine di iscrizione.', 'wait' => 'Iscriviti alla lista d\'attesa',
     'canc' => 'Cancellato', 'cancText' => 'Questo evento è stato cancellato. Ci scusiamo per il disagio: per informazioni chiamaci o scrivici su WhatsApp.', 'nf' => 'Evento non trovato', 'nfText' => 'Questo evento non c\'è più o il link non è completo. Trovi tutti i prossimi appuntamenti sul nostro sito.', 'event' => 'Evento', 'call' => 'Per informazioni', 'other' => 'English'],
-  'en' => ['book' => 'Book your place', 'all' => 'All events', 'at' => 'at', 'allDay' => 'all day', 'past' => 'This event has already taken place.', 'share' => 'Share', 'copy' => 'Copy link', 'copied' => 'Link copied',
+  'en' => ['kidsP' => 'Children aged 6–11:', 'book' => 'Book your place', 'all' => 'All events', 'at' => 'at', 'allDay' => 'all day', 'past' => 'This event has already taken place.', 'share' => 'Share', 'copy' => 'Copy link', 'copied' => 'Link copied',
     'so' => 'Sold out', 'soText' => 'This event is fully booked. Join the waiting list: if someone cancels, we will contact you, in the order people joined.', 'wait' => 'Join the waiting list',
     'canc' => 'Cancelled', 'cancText' => 'This event has been cancelled. We apologise for the inconvenience: for information, call us or message us on WhatsApp.', 'nf' => 'Event not found', 'nfText' => 'This event is no longer available or the link is incomplete. You can find all our upcoming events on our website.', 'event' => 'Event', 'call' => 'Information', 'other' => 'Italiano'],
 ][$lang];
@@ -207,6 +207,7 @@ footer a{text-decoration:none;border-bottom:1px solid var(--line)}
       <?php if ($sum !== ''): ?><p class="lead"><?= $h($sum) ?></p><?php endif ?>
       <div class="desc"><?= $paras ?></div>
       <?php if (!empty($ev['price'])): ?><span class="pr"><?= $h($ev['price']) ?></span><?php endif ?>
+      <?php if (trim((string)($ev['priceKids'] ?? '')) !== ''): ?><span class="pr"><?= $h($T['kidsP'] . ' ' . trim((string)$ev['priceKids'])) ?></span><?php endif ?>
       <div class="bt">
         <?php if (!$past && !$canc): ?><a class="btn fill" href="<?= $h($book) ?>"><?= $h($so ? $T['wait'] : $T['book']) ?></a><?php endif ?>
         <a class="btn" href="<?= $h($allUrl) ?>"><?= $h($T['all']) ?></a>

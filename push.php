@@ -132,6 +132,8 @@ function pushBookingMsg(array $b, string $what): array {
   $day = $b['date'] === date('Y-m-d') ? 'oggi' : ($b['date'] === date('Y-m-d', strtotime('+1 day')) ? 'domani' : $gg[(int)date('w', $t)] . ' ' . (int)date('j', $t) . ' ' . $mesi[(int)date('n', $t)]);
   $party = (int)($b['party'] ?? 0);
   $bits = [trim((string)($b['name'] ?? ''))];
+  $kids = max(0, min($party - 1, (int)($b['kids'] ?? 0)));
+  if ($kids) $bits[] = $kids . ($kids === 1 ? ' bambino' : ' bambini') . ' 6–11';
   if (!empty($b['menuTasting'])) $bits[] = 'degustazione ' . (int)$b['menuTasting'];
   if (!empty($b['eventTitle'])) $bits[] = (string)$b['eventTitle'];
   if (!empty($b['pending'])) $bits[] = 'cena in attesa';
