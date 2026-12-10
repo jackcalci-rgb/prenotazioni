@@ -85,7 +85,7 @@ if ($found) {
   $book = eventBookUrl($C, $id, $ev) . '&lang=' . $lang . $qs . ($so ? '&attesa=1' : '');
   $allUrl = $site . '/eventi.html#ev-' . $slug;
   $short = trim((string)preg_replace('/\s+/', ' ', $sum !== '' ? $sum : $desc)); if (mb_strlen($short) > 200) $short = rtrim(mb_substr($short, 0, 195)) . '…';
-  $metaDesc = trim(($canc ? $T['canc'] . ' · ' : ($so ? $T['so'] . ' · ' : '')) . $when . '. ' . (!empty($ev['price']) ? $ev['price'] . '. ' : '') . $short);
+  $metaDesc = trim(($canc ? $T['canc'] . ' · ' : ($so ? $T['so'] . ' · ' : '')) . $when . '. ' . (!empty($ev['price']) ? $ev['price'] . '. ' : '') . (trim((string)($ev['priceKids'] ?? '')) !== '' ? $T['kidsP'] . ' ' . trim((string)$ev['priceKids']) . '. ' : '') . $short);
   $pageTitle = $title . ' · Osteria Enoteca Dvor';
   $ld = ['@context' => 'https://schema.org', '@type' => 'Event', 'name' => $title, 'startDate' => $ev['date'] . (!empty($ev['time']) && empty($ev['allDay']) ? 'T' . $ev['time'] . ':00' : ''),
     'eventStatus' => $canc ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled', 'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode', 'description' => $desc ?: null, 'url' => $canon,

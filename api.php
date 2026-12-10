@@ -816,6 +816,7 @@ switch ($op) {
         if ($data === null) return ['err' => 'bad_request'];
       } elseif (!staffEditOk($data)) return ['err' => 'bad_request'];
       $new = $op === 'set' && $staff ? $data : array_merge($old, $data);
+      if (isset($new['kids'])) $new['kids'] = kidsFor($new['kids'], (int)($new['party'] ?? 0)); // checked against the people actually saved
       /* a guest who moves the table, adds people, or takes back a cancelled one, needs free seats at the new time */
       $moved = ($old['date'] ?? '') !== ($new['date'] ?? '') || ($old['time'] ?? '') !== ($new['time'] ?? '');
       $back = ($old['status'] ?? '') === 'cancelled' && ($new['status'] ?? '') !== 'cancelled';
