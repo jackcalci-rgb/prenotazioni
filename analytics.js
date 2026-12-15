@@ -12,16 +12,34 @@
   // Valore della prenotazione: 60 EUR a persona per il menu di San Martino, altrimenti nessun valore
   function valore(d) { return /martino/i.test(d.evento || '') ? 60 * (d.persone || 0) : 0; }
 
+  // Umami (senza cookie, non serve il consenso): stesso sito di osteriadvor.com, si distingue per dominio.
+  // Area staff = #staff, ?app=staff o staff già entrato su questo dispositivo: lì non parte nessun tracciamento.
+  var UMAMI_ID = 'a3f8ca53-e0de-486f-90b3-46fd79783321', UMAMI_SRC = 'https://cloud.umami.is/script.js';
+  var staff = false;
+  try { staff = location.hash === '#staff' || /[?&]app=staff/.test(location.search) || !!localStorage.getItem('dvor-staff'); } catch (e) {}
+  // Eventi in attesa: se un ospite prenota prima che lo script di Umami sia caricato, l'evento parte appena arriva.
+  var umamiCoda = [];
+  function umamiTrack(nome, dati) {
+    if (window.umami) { try { window.umami.track(nome, dati); } catch (e) {} } else umamiCoda.push([nome, dati]);
+  }
+  if (UMAMI_ID && !embed && !staff) {
+    var u = document.createElement('script'); u.defer = true; u.src = UMAMI_SRC; u.setAttribute('data-website-id', UMAMI_ID);
+    u.onload = function () { var q = umamiCoda; umamiCoda = []; q.forEach(function (x) { umamiTrack(x[0], x[1]); }); };
+    document.head.appendChild(u);
+  }
+
   window.dvorConversione = function (d) {
     d = d || {};
     var v = valore(d), info = { persone: d.persone || 0, evento: d.evento || '', valore: v };
+    // Umami: evento "prenotazione" con persone ed evento (le visite arrivate dagli annunci si leggono dagli UTM)
+    if (!embed && !staff) umamiTrack('prenotazione', { persone: info.persone, evento: info.evento || 'tavolo' });
     if (embed) { try { window.parent.postMessage({ type: 'dvor-prenota-booked', persone: info.persone, evento: info.evento, valore: v }, '*'); } catch (e) {} return; }
     try { if (window.dataLayer) dataLayer.push({ event: 'prenotazione', persone: info.persone, evento: info.evento, valore: v, currency: 'EUR' }); } catch (e) {}
     try { if (window.gtag) gtag('event', 'prenotazione', v ? { currency: 'EUR', value: v, persone: info.persone, evento: info.evento } : { persone: info.persone, evento: info.evento }); } catch (e) {}
     try { if (window.fbq) fbq('track', 'Schedule', v ? { currency: 'EUR', value: v, content_name: info.evento } : { content_name: info.evento || 'Tavolo' }); } catch (e) {}
   };
 
-  if (embed || location.hash === '#staff') return;
+  if (embed || staff) return; // niente GA, GTM e Pixel per lo staff (stessa regola di Umami)
 
   function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
