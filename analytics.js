@@ -13,7 +13,7 @@
   function valore(d) { return /martino/i.test(d.evento || '') ? 60 * (d.persone || 0) : 0; }
 
   // Umami (senza cookie, non serve il consenso): stesso sito di osteriadvor.com, si distingue per dominio.
-  // Non parte nell'area staff (#staff, ?app=staff o staff già entrato) né quando la pagina è incorporata nel sito.
+  // Area staff = #staff, ?app=staff o staff già entrato su questo dispositivo: lì non parte nessun tracciamento.
   var UMAMI_ID = 'a3f8ca53-e0de-486f-90b3-46fd79783321', UMAMI_SRC = 'https://cloud.umami.is/script.js';
   var staff = false;
   try { staff = location.hash === '#staff' || /[?&]app=staff/.test(location.search) || !!localStorage.getItem('dvor-staff'); } catch (e) {}
@@ -39,7 +39,7 @@
     try { if (window.fbq) fbq('track', 'Schedule', v ? { currency: 'EUR', value: v, content_name: info.evento } : { content_name: info.evento || 'Tavolo' }); } catch (e) {}
   };
 
-  if (embed || location.hash === '#staff') return;
+  if (embed || staff) return; // niente GA, GTM e Pixel per lo staff (stessa regola di Umami)
 
   function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
