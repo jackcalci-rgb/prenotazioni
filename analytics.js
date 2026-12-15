@@ -12,9 +12,21 @@
   // Valore della prenotazione: 60 EUR a persona per il menu di San Martino, altrimenti nessun valore
   function valore(d) { return /martino/i.test(d.evento || '') ? 60 * (d.persone || 0) : 0; }
 
+  // Umami (senza cookie, non serve il consenso): stesso sito di osteriadvor.com, si distingue per dominio.
+  // Non parte nell'area staff (#staff, ?app=staff o staff già entrato) né quando la pagina è incorporata nel sito.
+  var UMAMI_ID = 'a3f8ca53-e0de-486f-90b3-46fd79783321', UMAMI_SRC = 'https://cloud.umami.is/script.js';
+  var staff = false;
+  try { staff = location.hash === '#staff' || /[?&]app=staff/.test(location.search) || !!localStorage.getItem('dvor-staff'); } catch (e) {}
+  if (UMAMI_ID && !embed && !staff) {
+    var u = document.createElement('script'); u.defer = true; u.src = UMAMI_SRC; u.setAttribute('data-website-id', UMAMI_ID);
+    document.head.appendChild(u);
+  }
+
   window.dvorConversione = function (d) {
     d = d || {};
     var v = valore(d), info = { persone: d.persone || 0, evento: d.evento || '', valore: v };
+    // Umami: evento "prenotazione" con persone ed evento (le visite arrivate dagli annunci si leggono dagli UTM)
+    try { if (!embed && window.umami) window.umami.track('prenotazione', { persone: info.persone, evento: info.evento || 'tavolo' }); } catch (e) {}
     if (embed) { try { window.parent.postMessage({ type: 'dvor-prenota-booked', persone: info.persone, evento: info.evento, valore: v }, '*'); } catch (e) {} return; }
     try { if (window.dataLayer) dataLayer.push({ event: 'prenotazione', persone: info.persone, evento: info.evento, valore: v, currency: 'EUR' }); } catch (e) {}
     try { if (window.gtag) gtag('event', 'prenotazione', v ? { currency: 'EUR', value: v, persone: info.persone, evento: info.evento } : { persone: info.persone, evento: info.evento }); } catch (e) {}
