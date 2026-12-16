@@ -2,6 +2,8 @@
 /* Osteria Dvor · prossime prenotazioni per il widget dell'iPhone (solo lettura, senza login)
    Dà soltanto giorno, ora e numero di persone: mai nomi, telefoni, email, note o codici. Le annullate non compaiono.
    Sono gli stessi dati che la pagina pubblica usa già per contare i posti liberi (GUEST_FIELDS in api.php).
+   Voluto: di oggi ci sono tutte, anche quelle con l'ora già passata. Il widget ne ha bisogno per i totali del servizio
+   e del giorno («19 coperti stasera»), e toglie da solo dall'elenco i tavoli passati da 30 minuti. Non filtrare per ora qui.
    Indirizzo:  https://prenota.osteriadvor.com/prossime.php */
 declare(strict_types=1);
 const DVOR_NO_REQUEST = true;

@@ -15,7 +15,7 @@ Sistema di prenotazione tavoli di **prenota.osteriadvor.com**. Contiene la pagin
 | `m.php` | I link delle email promozionali (apertura, clic, disiscrizione) e il modulo di iscrizione per il sito |
 | `strumenti/campagne.php` | Manda la coda delle campagne (da cron, ogni minuto) |
 | `strumenti/rimbalzi.php` | Legge i rimbalzi dal registro di Postfix (da cron come root, ogni 10 minuti) |
-| `prossime.php` | Prossime prenotazioni per il widget dell'iPhone: solo giorno, ora e persone, senza login e senza dati dei clienti |
+| `prossime.php` | Prossime prenotazioni per il widget dell'iPhone: tutte quelle da oggi in poi (anche le ore già passate di oggi, servono per i totali), solo giorno, ora e persone, senza login e senza dati dei clienti |
 | `push.php` | Notifiche push all'area staff (chiavi VAPID e cifratura, senza librerie esterne) |
 | `sw.js`, `staff.webmanifest`, `icone/` | Area staff installabile come app (iPhone, Android, computer) |
 | `config.example.php` | Modello della configurazione |
