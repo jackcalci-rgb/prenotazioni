@@ -369,7 +369,7 @@ function guestMail(array $b, array $C, string $kind): array {
   $hi = str_replace('{n}', $b['name'] ?? '', $t['hi']);
   $subject = $t[$kind] . ' · Osteria Dvor · ' . $day . ' ' . $b['time'];
   $l = calLinks($b, $C);
-  $care = $kind === 'canc' ? [$x['canc_more']] : ($kind === 'rem' ? [$x['tip'], $x['diet']] : [$x['tip'], $x['occasion'], $x['diet'], $x['events']]);
+  $care = $kind === 'canc' ? [$x['canc_more']] : ($kind === 'rem' ? [$x['tip'], $x['diet']] : [$x['tip'], $x['occasion'], $x['diet']]); // no promo (events) in transactional mail: Gmail files it under Promotions
   $cal = $kind !== 'canc' && $kind !== 'rem';
   $manage = $kind !== 'canc' ? manageUrl($b, $C) : '';
 
@@ -380,7 +380,7 @@ function guestMail(array $b, array $C, string $kind): array {
   $txt .= "\n" . implode("\n", $care) . "\n";
   if ($kind === 'canc' && $bookUrl) $txt .= "{$x['book_again']}: $bookUrl\n";
   if ($manage) $txt .= "\n{$t['manage']}: $manage\n";
-  $txt .= "\n{$x['site']}: $site\n\n{$t['where']}\n{$t['change']}\n\n" . ($kind === 'canc' ? $t['bye'] : $x['thanks']) . "\nOsteria Enoteca Dvor\n";
+  $txt .= "\n{$t['where']}\n{$t['change']}\n\n" . ($kind === 'canc' ? $t['bye'] : $x['thanks']) . "\nOsteria Enoteca Dvor\n";
 
   /* html: tables and inline styles, readable in Gmail, Outlook, Apple Mail */
   $wine = '#7a1f2b'; $ink = '#2b211a'; $muted = '#6a5645'; $cream = '#f6efe4'; $paper = '#fffaf2'; $line = '#e5d8c4';
@@ -408,7 +408,7 @@ function guestMail(array $b, array $C, string $kind): array {
     . '<tr><td style="padding:18px 28px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ' . $line . '"><tr><td style="padding-top:16px">'
     . implode('', array_map(fn($p) => '<p style="margin:0 0 10px;font-size:15px;line-height:1.55">' . $h($p) . '</p>', $care))
     . '</td></tr></table></td></tr>'
-    . '<tr><td style="padding:6px 28px 24px">' . ($kind === 'canc' && $bookUrl ? $btn($bookUrl, $x['book_again'], true) : '') . $btn($site, $x['site'], $kind !== 'canc') . '</td></tr>'
+    . ($kind === 'canc' && $bookUrl ? '<tr><td style="padding:6px 28px 24px">' . $btn($bookUrl, $x['book_again'], true) . '</td></tr>' : '<tr><td style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>')
     . '<tr><td style="padding:0 28px 26px"><p style="margin:0;font-size:16px;line-height:1.55">' . $h($kind === 'canc' ? $t['bye'] : $x['thanks']) . '</p><p style="margin:6px 0 0;font-size:16px;color:' . $wine . '">Osteria Enoteca Dvor</p></td></tr>'
     . '</table>'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px"><tr><td style="padding:16px 12px;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.7;color:' . $muted . '">'
@@ -420,15 +420,18 @@ function guestMail(array $b, array $C, string $kind): array {
   $ics = $kind === 'rem' ? '' : icsFor($b, $C, $kind === 'canc' ? 'CANCEL' : 'PUBLISH', $kind === 'canc', $kind === 'rec');
   return ['subject' => $subject, 'text' => $txt, 'html' => $html, 'ics' => $ics, 'logo' => !empty($C['_logo_cid'])];
 }
+/* sender address: campaigns pass fromEmail (config camp_from), so marketing does not share the address of the booking confirmations */
+function mailFrom(array $C, array $m): string { $f = trim((string)($m['fromEmail'] ?? '')); return filter_var($f, FILTER_VALIDATE_EMAIL) ? $f : (string)$C['mail_from']; }
 function encHeader(string $s): string { return preg_match('/[^\x20-\x7E]/', $s) ? '=?UTF-8?B?' . base64_encode($s) . '?=' : $s; }
 function buildMime(array $C, string $to, array $m): array {
   $b1 = 'b1_' . bin2hex(random_bytes(8)); $b2 = 'b2_' . bin2hex(random_bytes(8)); $b3 = 'b3_' . bin2hex(random_bytes(8));
+  $from = mailFrom($C, $m);
   $headers = [
-    'From: ' . encHeader((string)($m['fromName'] ?? $C['mail_from_name'])) . ' <' . $C['mail_from'] . '>',
+    'From: ' . encHeader((string)($m['fromName'] ?? $C['mail_from_name'])) . ' <' . $from . '>',
     'Reply-To: ' . ($C['reply_to'] ?: $C['mail_from']),
     'MIME-Version: 1.0',
     'Date: ' . date('r'),
-    'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . (explode('@', $C['mail_from'])[1] ?? 'localhost') . '>',
+    'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . (explode('@', $from)[1] ?? 'localhost') . '>',
   ];
   foreach ((array)($m['headers'] ?? []) as $x) $headers[] = $x; // campaigns: List-Unsubscribe
   $logoFile = __DIR__ . '/email-logo.png';
@@ -458,7 +461,8 @@ function buildMime(array $C, string $to, array $m): array {
   }
   return [$headers, $body];
 }
-function smtpSend(array $C, string $to, string $subject, array $headers, string $body): void {
+function smtpSend(array $C, string $to, string $subject, array $headers, string $body, string $from = ''): void {
+  $from = $from ?: (string)$C['mail_from'];
   $host = $C['smtp_host']; $port = (int)$C['smtp_port']; $secure = $C['smtp_secure'];
   $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
   $s = @stream_socket_client(($secure === 'ssl' ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 20, STREAM_CLIENT_CONNECT, $ctx);
@@ -477,7 +481,7 @@ function smtpSend(array $C, string $to, string $subject, array $headers, string 
   if ($C['smtp_user'] !== '') {
     $cmd('AUTH LOGIN', [334]); $cmd(base64_encode($C['smtp_user']), [334]); $cmd(base64_encode($C['smtp_pass']), [235]);
   }
-  $cmd('MAIL FROM:<' . $C['mail_from'] . '>', [250]);
+  $cmd('MAIL FROM:<' . $from . '>', [250]);
   $cmd('RCPT TO:<' . $to . '>', [250, 251]);
   $cmd('DATA', [354]);
   $msg = implode("\r\n", array_merge(['To: <' . $to . '>', 'Subject: ' . encHeader($subject)], $headers)) . "\r\n\r\n" . $body;
@@ -490,9 +494,9 @@ function sendMail(array $C, string $to, array $m): void {
   if (!filter_var($to, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Email non valida');
   [$headers, $body] = buildMime($C, $to, $m);
   if (($C['mail_method'] ?? 'smtp') === 'mail') {
-    if (!mail($to, encHeader($m['subject']), $body, implode("\r\n", $headers), '-f' . $C['mail_from'])) throw new RuntimeException('mail() fallita');
+    if (!mail($to, encHeader($m['subject']), $body, implode("\r\n", $headers), '-f' . mailFrom($C, $m))) throw new RuntimeException('mail() fallita');
   } else {
-    smtpSend($C, $to, $m['subject'], $headers, $body);
+    smtpSend($C, $to, $m['subject'], $headers, $body, mailFrom($C, $m));
   }
 }
 function logMail(string $line): void { @file_put_contents(dataDir() . '/mail.log', date('c') . ' ' . $line . "\n", FILE_APPEND); }
@@ -965,7 +969,7 @@ switch ($op) {
     $tpl = []; foreach (load('mtemplates') as $id => $t) $tpl[] = ['id' => (string)$id, 'data' => $t];
     $pend = db()->query("SELECT COUNT(*) FROM mail_sends WHERE status = 'queued'")->fetchColumn();
     out(['campaigns' => $res, 'templates' => $tpl, 'queued' => (int)$pend, 'admin' => ($me['role'] ?? '') === 'admin', 'rate' => (int)($C['campaign_per_minute'] ?? 40),
-      'from' => (string)($C['mail_from_name'] ?? ''), 'fromEmail' => (string)($C['mail_from'] ?? ''), 'replyTo' => (string)($C['reply_to'] ?? ''), 'base' => campBase($C), 'ai' => !empty($C['anthropic_api_key'])]);
+      'from' => (string)($C['mail_from_name'] ?? ''), 'fromEmail' => (string)(($C['camp_from'] ?? '') ?: ($C['mail_from'] ?? '')), 'replyTo' => (string)($C['reply_to'] ?? ''), 'base' => campBase($C), 'ai' => !empty($C['anthropic_api_key'])]);
   }
 
   case 'camp_get': {

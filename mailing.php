@@ -276,7 +276,7 @@ function campRender(array $camp, array $r, array $C, string $tok, bool $preview 
   $headers = ['List-Unsubscribe: <' . $unsub . '>' . (!empty($C['reply_to']) ? ', <mailto:' . $C['reply_to'] . '?subject=' . rawurlencode('Disiscrizione') . '>' : '')];
   if ($track) $headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
   return ['subject' => $subject, 'text' => $txt, 'html' => $html, 'logo' => !empty($C['_logo_cid']) && !$preview, 'headers' => $headers,
-    'fromName' => trim((string)($camp['fromName'] ?? '')) ?: (string)($C['mail_from_name'] ?? 'Osteria Dvor')];
+    'fromName' => trim((string)($camp['fromName'] ?? '')) ?: (string)($C['mail_from_name'] ?? 'Osteria Dvor'), 'fromEmail' => (string)($C['camp_from'] ?? '')];
 }
 /* name and language of a lead for the email; the test uses the staff's own address */
 function campRecipient(array $L, string $email = ''): array {
@@ -555,7 +555,7 @@ function campSignup(array $C, string $email, string $name, string $lang): bool {
     . '<h1 style="margin:0 0 12px;font-weight:normal;font-size:24px;color:#cf4731">' . $h($T['c_h']) . '</h1><p style="margin:0 0 18px;font-size:16px;line-height:1.55">' . $h($T['c_body']) . '</p>'
     . '<a href="' . $h($url) . '" style="display:inline-block;padding:13px 22px;border-radius:6px;background:#cf4731;color:#ffffff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-size:15px">' . $h($T['c_btn']) . '</a>'
     . '</td></tr></table></td></tr></table></body></html>';
-  sendMail($C, $email, ['subject' => $T['c_subj'], 'text' => $T['c_body'] . "\n\n" . $T['c_btn'] . ": $url\n\nOsteria Enoteca Dvor", 'html' => $html, 'logo' => !empty($C['_logo_cid'])]);
+  sendMail($C, $email, ['subject' => $T['c_subj'], 'text' => $T['c_body'] . "\n\n" . $T['c_btn'] . ": $url\n\nOsteria Enoteca Dvor", 'html' => $html, 'logo' => !empty($C['_logo_cid']), 'fromEmail' => (string)($C['camp_from'] ?? '')]);
   logMail("signup ask $email");
   return true;
 }
