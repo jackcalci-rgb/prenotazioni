@@ -15,6 +15,9 @@ return [
   'mail_from_name' => 'Osteria Enoteca Dvor',
   'notify_to'      => 'prenotazioni@profumidistria.com', // copia allo staff di ogni prenotazione, spostamento e disdetta; più indirizzi separati da virgola
   'reply_to'       => 'info@osteriadvor.com',
+  // Mittente delle campagne email (newsletter). Meglio un indirizzo diverso da mail_from,
+  // es. 'novita@news.osteriadvor.com', così Gmail non mette le conferme in Promozioni. Vuoto = mail_from.
+  'camp_from'      => '',
 
   // Link nelle email: sito del ristorante e pagina di prenotazione
   'site_url'    => 'https://www.osteriadvor.com',

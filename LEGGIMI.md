@@ -212,7 +212,8 @@ Dall'area staff, ⚙ → **Regole e offerte → Orari settimanali**: una riga pe
 - **Se un'email non arriva:**
   - `tail prenota-data/mail.log` dice se è partita dal programma.
   - `grep <email> /var/log/maillog | tail` mostra la risposta del destinatario (`status=sent` oppure il motivo del rifiuto).
-- **DNS necessario:** SPF con l'IP del VPS, DKIM (selettore `202409`), DMARC, e reverse DNS `mail.profumidistria.com`.
+- **DNS necessario:** SPF con l'IP del VPS, DKIM (selettore `202409`), DMARC, reverse DNS `mail.osteriadvor.com` e in Postfix `smtp_helo_name = mail.osteriadvor.com`.
+- **Conferme fuori da Spam e Promozioni:** le email automatiche non contengono promozioni (eventi, «scopri il sito»). Le campagne partono da un mittente diverso, `camp_from` in `config.php` (es. `novita@news.osteriadvor.com`): così Gmail non confonde le newsletter con le conferme. Per un sottodominio servono in DNS l'SPF del sottodominio e la stessa chiave DKIM su `202409._domainkey.<sottodominio>`, e il sottodominio va aggiunto a `/etc/dkim-domains.txt`.
 
 ## Annullare un evento
 
