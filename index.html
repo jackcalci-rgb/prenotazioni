@@ -2120,11 +2120,14 @@ function hasInfo(b){return !!(b.notes||blFind(b)||b.offer||b.discount||b.eventTi
 function arriveBtn(b,cls){return h("button",{class:"bigb ok"+(cls?" "+cls:""),type:"button",text:"✓ Sono arrivati",onclick:function(){this.disabled=true;this.textContent="Salvo…";b.arrival="in";b.arrivalAt=new Date().toISOString();setArrival(Object.assign({},b,{arrival:""}),"in").then(renderToday)}})}
 function undoBtn(b,cls){return h("button",{class:"bigb"+(cls?" "+cls:""),type:"button",text:"Togli il segno",title:b.arrival==="noshow"?"Togli il no show":"Non sono ancora arrivati",onclick:function(){this.disabled=true;var prev=b.arrival;b.arrival="";setArrival(Object.assign({},b,{arrival:prev}),"").then(renderToday)}})}
 /* detail of one booking: in the side panel (tablet) or in the sheet (phone) */
+function madeTxt(b){var MO=["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+  function f(x){var t=Date.parse(x||"");if(isNaN(t))return"";var d=new Date(t);return "il "+d.getDate()+" "+MO[d.getMonth()]+(d.getFullYear()===new Date().getFullYear()?"":" "+d.getFullYear())+" alle "+hm(d.getHours()*60+d.getMinutes())}
+  var c=f(b.createdAt),m=f(b.movedAt);return [c?"Prenotata "+c:"",m?"spostata "+m:""].filter(Boolean).join(" · ")}
 function bkDetail(b,nm,inSheet){
   var tel=String(b.phone||"").replace(/[^\d+]/g,"");
   var kv=h("dl",{class:"kv"},[]);
   function row(k,v){if(v==null||v==="")return;kv.append(h("dt",{text:k}),h("dd",{},[v]))}
-  row("Telefono",b.phone?h("a",{href:"tel:"+tel,text:b.phone}):null);row("Email",b.email||"");
+  row("Telefono",b.phone?h("a",{href:"tel:"+tel,text:b.phone}):null);row("Email",b.email||"");row("Prenotata",madeTxt(b).replace(/^Prenotata il /,""));
   row("Menù",(+b.menuCarta||+b.menuTasting)?[+b.menuCarta?b.menuCarta+" alla carta":"",+b.menuTasting?b.menuTasting+" degustazione":""].filter(Boolean).join(", "):"");
   var acts=h("div",{class:"bkd-acts"},[
     b.arrival?undoBtn(b,"wide"):arriveBtn(b,"wide"),
@@ -2346,7 +2349,7 @@ function renderDay(){
     list.forEach(function(b){
       tb.append(h("tr",{},[
         h("td",{class:"num",text:b.time}),h("td",{text:svcOf(b.time)==="dinner"?"Cena":"Pranzo"}),h("td",{class:"num"},[String(b.party),kidsOf(b)?h("div",{class:"small muted",text:splitTxt(b,"it")}):null]),h("td",{class:"small",text:(b.menuTasting!=null||b.menuCarta!=null)?("Carta "+(+b.menuCarta||0)+" · Degust. "+(+b.menuTasting||0)):"—"}),
-        h("td",{},[h("div",{text:b.name||""}),blFind(b)?h("span",{class:"pill s-closed",text:"⚠ Lista nera · "+(blFind(b).count||1)+" no show"}):null,h("div",{class:"small muted",text:[b.phone,b.email].filter(Boolean).join(" · ")})]),
+        h("td",{},[h("div",{text:b.name||""}),blFind(b)?h("span",{class:"pill s-closed",text:"⚠ Lista nera · "+(blFind(b).count||1)+" no show"}):null,h("div",{class:"small muted",text:[b.phone,b.email].filter(Boolean).join(" · ")}),madeTxt(b)?h("div",{class:"small muted",text:madeTxt(b)}):null]),
         h("td",{class:"small",text:[b.notes,b.offer?"Offerta: "+b.offer:"",b.discount?"Sconto "+b.discount+"%":"",b.eventTitle?"Evento: "+b.eventTitle:"",b.retained?"Spostata invece di annullare":"",b.source==="assistant"?"Via assistente":"",SRC[b.source]||"",b.insight?"Cosa cercava: "+b.insight:""].filter(Boolean).join(" · ")}),
         ro?h("td",{class:"small muted",text:b.emailSentAt?"Email inviata":"—"}):h("td",{},[b.status==="cancelled"||!b.email?null:h("a",{class:"btn small"+(b.emailSentAt?" ghost":""),style:"display:inline-block;text-decoration:none;margin-bottom:.3rem",href:mailtoFor(b),text:b.emailSentAt?"✉ Rinvia":"✉ Conferma",onclick:function(ev){if(window.DVOR_RESEND){ev.preventDefault();DVOR_RESEND(b,this)}else markMailed(b)}}),b.emailSentAt?h("div",{class:"small muted",text:"Email inviata"}):null,b.reminderSentAt&&b.reminderFor===b.date+" "+b.time?h("div",{class:"small muted",text:"⏰ Promemoria inviato"}):b.reminderError?h("div",{class:"small",style:"color:var(--bad)",text:"Promemoria non partito"}):null]),
         ro?h("td",{},[b.status==="cancelled"?h("span",{class:"pill s-closed",text:"Annullata"}):b.arrival==="in"?h("span",{class:"pill s-confirmed",text:"✓ Arrivato"}):b.arrival==="noshow"?h("span",{class:"pill s-closed",text:"No show"}):h("span",{class:"small muted",text:"—"})]):h("td",{},[h("div",{class:"stack",style:"gap:.3rem"},[arrivalCell(b),editBtn(b),b.status==="cancelled"?h("span",{class:"pill s-closed",text:"Annullata"}):b.arrival?null:h("button",{class:"btn ghost small",type:"button",style:"align-self:flex-start",text:"Annulla prenotazione",onclick:function(){twoStep(this,"Confermi annullamento?",function(){setStatus(b,"cancelled")})}})])])
