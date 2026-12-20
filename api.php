@@ -368,7 +368,8 @@ function guestMail(array $b, array $C, string $kind): array {
   $intro = $t['body_' . $kind] ?? $t['body_ok'];
   $hi = str_replace('{n}', $b['name'] ?? '', $t['hi']);
   $subject = $t[$kind] . ' · Osteria Dvor · ' . $day . ' ' . $b['time'];
-  $l = calLinks($b, $C);
+  /* light on purpose: no inline logo, no hidden preheader, no long calendar links (Gmail filed the richer version as spam); the .ics stays attached */
+  $icsLine = preg_replace_callback('/^\S+\s+(\S)/u', fn($mm) => mb_strtoupper($mm[1]), $t['ics']);
   $care = $kind === 'canc' ? [$x['canc_more']] : ($kind === 'rem' ? [$x['tip'], $x['diet']] : [$x['tip'], $x['occasion'], $x['diet']]); // no promo (events) in transactional mail: Gmail files it under Promotions
   $cal = $kind !== 'canc' && $kind !== 'rem';
   $manage = $kind !== 'canc' ? manageUrl($b, $C) : '';
@@ -376,7 +377,7 @@ function guestMail(array $b, array $C, string $kind): array {
   /* plain text */
   $txt = "$hi\n\n$intro\n\n$when\n" . implode("\n", $lines) . "\n";
   if ($kind === 'rec') $txt .= "\n" . $t['pending'] . "\n";
-  if ($cal) $txt .= "\n{$t['add']}:\nGoogle Calendar: {$l['google']}\nOutlook: {$l['outlook']}\n{$t['ics']}\n";
+  if ($cal) $txt .= "\n{$t['add']}: $icsLine\n";
   $txt .= "\n" . implode("\n", $care) . "\n";
   if ($kind === 'canc' && $bookUrl) $txt .= "{$x['book_again']}: $bookUrl\n";
   if ($manage) $txt .= "\n{$t['manage']}: $manage\n";
@@ -385,10 +386,9 @@ function guestMail(array $b, array $C, string $kind): array {
   /* html: tables and inline styles, readable in Gmail, Outlook, Apple Mail */
   $wine = '#7a1f2b'; $ink = '#2b211a'; $muted = '#6a5645'; $cream = '#f6efe4'; $paper = '#fffaf2'; $line = '#e5d8c4';
   $btn = fn($href, $label, $solid = false) => '<a href="' . $h($href) . '" style="display:inline-block;margin:4px 6px 4px 0;padding:11px 18px;border:1px solid ' . $wine . ';border-radius:6px;background:' . ($solid ? $wine : 'transparent') . ';color:' . ($solid ? '#ffffff' : $wine) . ';text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-size:14px">' . $h($label) . '</a>';
-  $logo = !empty($C['_logo_cid']) ? '<img src="cid:' . $C['_logo_cid'] . '" width="220" alt="DVOR" style="display:block;margin:0 auto;width:220px;max-width:70%;height:auto;border:0">' : '<div style="font-size:30px;letter-spacing:.2em;text-align:center">DVOR</div>';
+  $logo = '<div style="font-size:30px;letter-spacing:.2em;text-align:center;color:' . $wine . '">DVOR</div>';
   $html = '<!doctype html><html lang="' . $h($b['lang'] ?? 'it') . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>' . $h($subject) . '</title></head>'
     . '<body style="margin:0;padding:0;background:' . $cream . '">'
-    . '<div style="display:none;max-height:0;overflow:hidden">' . $h($when . ' · ' . $lines[0]) . '</div>'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' . $cream . '"><tr><td align="center" style="padding:28px 12px">'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:' . $paper . ';border:1px solid ' . $line . ';border-top:4px solid ' . $wine . ';border-radius:8px;font-family:Georgia,\'Times New Roman\',serif;color:' . $ink . '">'
     . '<tr><td style="padding:30px 28px 8px">' . $logo
@@ -402,8 +402,7 @@ function guestMail(array $b, array $C, string $kind): array {
     . ($kind === 'rec' ? '<p style="margin:12px 0 0;font-size:15px;line-height:1.5">' . $h($t['pending']) . '</p>' : '')
     . '</td></tr>'
     . ($cal ? '<tr><td style="padding:0 28px 6px"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:' . $muted . ';margin-bottom:6px">' . $h($t['add']) . '</div>'
-      . $btn($l['google'], 'Google Calendar') . $btn($l['outlook'], 'Outlook')
-      . '<p style="margin:6px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:' . $muted . '">' . $h($t['ics']) . '</p></td></tr>' : '')
+      . '<p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:' . $ink . '">' . $h($icsLine) . '</p></td></tr>' : '')
     . ($manage ? '<tr><td style="padding:10px 28px 0">' . $btn($manage, '✎ ' . $t['manage']) . '</td></tr>' : '')
     . '<tr><td style="padding:18px 28px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ' . $line . '"><tr><td style="padding-top:16px">'
     . implode('', array_map(fn($p) => '<p style="margin:0 0 10px;font-size:15px;line-height:1.55">' . $h($p) . '</p>', $care))
@@ -413,12 +412,12 @@ function guestMail(array $b, array $C, string $kind): array {
     . '</table>'
     . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px"><tr><td style="padding:16px 12px;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.7;color:' . $muted . '">'
     . $h($x['footer']) . '<br>Via Castello 5, 34070 San Floriano del Collio (GO)<br>'
-    . '<a href="tel:+390481090740" style="color:' . $muted . '">+39 0481 090740</a> · <a href="https://wa.me/393923883900" style="color:' . $muted . '">WhatsApp +39 392 388 3900</a><br>'
+    . '<a href="tel:+390481090740" style="color:' . $muted . '">+39 0481 090740</a> · WhatsApp +39 392 388 3900<br>'
     . '<a href="' . $h($site) . '" style="color:' . $wine . '">' . $h(preg_replace('#^https?://#', '', $site)) . '</a>'
     . '</td></tr></table>'
     . '</td></tr></table></body></html>';
   $ics = $kind === 'rem' ? '' : icsFor($b, $C, $kind === 'canc' ? 'CANCEL' : 'PUBLISH', $kind === 'canc', $kind === 'rec');
-  return ['subject' => $subject, 'text' => $txt, 'html' => $html, 'ics' => $ics, 'logo' => !empty($C['_logo_cid'])];
+  return ['subject' => $subject, 'text' => $txt, 'html' => $html, 'ics' => $ics, 'logo' => false];
 }
 /* sender address: campaigns pass fromEmail (config camp_from), so marketing does not share the address of the booking confirmations */
 function mailFrom(array $C, array $m): string { $f = trim((string)($m['fromEmail'] ?? '')); return filter_var($f, FILTER_VALIDATE_EMAIL) ? $f : (string)$C['mail_from']; }
