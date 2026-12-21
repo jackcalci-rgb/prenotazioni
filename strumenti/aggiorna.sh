@@ -88,8 +88,37 @@ backup_db() {
 }
 cfg() { php -r '$c = require "config.php"; echo $c["db"][$argv[1]] ?? "";' "$1"; }
 
+# regole di nginx per prenota (strumenti/nginx-prenota.conf): compressione, intestazioni di sicurezza, niente .git dal browser.
+# Se Virtualmin riscrive nginx.conf e la riga sparisce, il prossimo dvor-aggiorna la rimette. Se nginx -t fallisce, rimette com'era.
+nginx_regole() {
+  local NG=/etc/nginx/nginx.conf DST=/etc/nginx/dvor-prenota.conf HDR=/etc/nginx/dvor-prenota-intestazioni.conf
+  command -v nginx >/dev/null && [ -f "$NG" ] && [ -f "$PUB/strumenti/nginx-prenota.conf" ] || return 0
+  if ! grep -qE "^[[:space:]]*root $PUB;" "$NG"; then echo "nginx: non trovo il blocco di prenota in $NG, regole non aggiunte."; return 0; fi
+  if [ "$(grep -cE "^[[:space:]]*root $PUB;" "$NG")" != 1 ]; then echo "nginx: più blocchi con la stessa cartella in $NG, regole non aggiunte."; return 0; fi
+  if cmp -s "$PUB/strumenti/nginx-prenota.conf" "$DST" && cmp -s "$PUB/strumenti/nginx-prenota-intestazioni.conf" "$HDR" && grep -q "include $DST;" "$NG"; then return 0; fi
+  local T; T=$(date +%Y%m%d-%H%M%S)
+  cp -p "$NG" "$BK/nginx.conf-$T"
+  [ -f "$DST" ] && cp -p "$DST" "$BK/dvor-prenota.conf-$T"; [ -f "$HDR" ] && cp -p "$HDR" "$BK/dvor-prenota-intestazioni.conf-$T"
+  cp "$PUB/strumenti/nginx-prenota.conf" "$DST"; cp "$PUB/strumenti/nginx-prenota-intestazioni.conf" "$HDR"; chmod 644 "$DST" "$HDR"
+  grep -q "include $DST;" "$NG" || sed -i -E "s#^([[:space:]]*)root $PUB;#&\n\1include $DST;#" "$NG"
+  if nginx -t >/dev/null 2>&1; then
+    systemctl reload nginx && echo "nginx: compressione, intestazioni di sicurezza e blocco di .git attivi (copia di prima: $BK/nginx.conf-$T)"
+  else
+    echo "nginx: la nuova configurazione non passa il controllo, rimetto com'era:"; nginx -t 2>&1 | tail -3
+    cp -p "$BK/nginx.conf-$T" "$NG"
+    if [ -f "$BK/dvor-prenota.conf-$T" ]; then cp -p "$BK/dvor-prenota.conf-$T" "$DST"; else rm -f "$DST"; fi
+    if [ -f "$BK/dvor-prenota-intestazioni.conf-$T" ]; then cp -p "$BK/dvor-prenota-intestazioni.conf-$T" "$HDR"; else rm -f "$HDR"; fi
+    nginx -t >/dev/null 2>&1 && systemctl reload nginx
+  fi
+  ls -1t "$BK"/nginx.conf-* 2>/dev/null | tail -n +6 | xargs -r rm -f
+}
+
 # passi che si possono rilanciare senza danni
 finish() {
+  # nginx: compressione, intestazioni di sicurezza, .git e strumenti non leggibili dal browser
+  nginx_regole || true
+  # copie piccole (640 px) delle locandine già caricate, per le schede degli eventi
+  sudo -u "$OWNER" php "$PUB/strumenti/miniature.php" || true
   # dalla versione con MySQL: se config.php non ha ancora il database, lo prepara e importa i file JSON
   [ -n "$(cfg user)" ] || bash "$PUB/strumenti/database.sh"
   # via le prove (prenotazioni finte, lista nera di prova) e copertina di San Martino

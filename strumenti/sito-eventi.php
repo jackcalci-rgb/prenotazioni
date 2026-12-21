@@ -9,6 +9,7 @@
    Infine mostra le locandine intere (anche nelle schede della home), fa scorrere tutte le immagini di un evento
    e mette l'anteprima breve (scritta nell'area staff) sotto il titolo delle schede. */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 $f = $argv[1] ?? ''; $bk = $argv[2] ?? dirname($f);
 if ($f === '' || !is_file($f)) { fwrite(STDERR, "Non trovo $f\n"); exit(1); }
 $s = (string)file_get_contents($f);

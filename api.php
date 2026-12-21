@@ -609,6 +609,230 @@ function staffEditOk(array $d): bool {
   return true;
 }
 
+/* ---------- event pictures: a phone photo is often 4000 px and 5 MB, the page shows it at 300-700 px ----------
+   On upload the picture is brought to at most 1600 px (turned upright, as the phone took it) and a small copy for the
+   event cards goes in uploads/t/ with the same name (640 px). Without GD in PHP everything stays as it was. */
+function imgOpen(string $file) {
+  $type = @getimagesize($file)[2] ?? 0;
+  $im = match ($type) { IMAGETYPE_JPEG => @imagecreatefromjpeg($file), IMAGETYPE_PNG => @imagecreatefrompng($file), IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($file) : false, default => false };
+  if (!$im) return [null, 0];
+  if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) { // photos from a phone: turn them as the phone shows them
+    $o = (int)(@exif_read_data($file)['Orientation'] ?? 1);
+    if (in_array($o, [3, 6, 8], true)) { $r = imagerotate($im, $o === 3 ? 180 : ($o === 6 ? -90 : 90), 0); if ($r) { imagedestroy($im); $im = $r; } }
+  }
+  return [$im, $type];
+}
+function imgSave($im, int $type, string $dst, int $max): bool {
+  $w = imagesx($im); $h = imagesy($im); $k = min(1, $max / max($w, $h));
+  $nw = max(1, (int)round($w * $k)); $nh = max(1, (int)round($h * $k));
+  $out = imagecreatetruecolor($nw, $nh);
+  if ($type !== IMAGETYPE_JPEG) { imagealphablending($out, false); imagesavealpha($out, true); }
+  imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+  $tmp = $dst . '.tmp';
+  $ok = match ($type) { IMAGETYPE_PNG => imagepng($out, $tmp, 8), IMAGETYPE_WEBP => imagewebp($out, $tmp, 82), default => imagejpeg($out, $tmp, 82) };
+  imagedestroy($out);
+  if (!$ok || !@filesize($tmp)) { @unlink($tmp); return false; }
+  @chmod($tmp, 0644); return rename($tmp, $dst);
+}
+/* $shrinkOriginal: on upload yes; for the pictures already on the server (strumenti/miniature.php) only the small copy is made */
+function imgPrepare(string $file, bool $shrinkOriginal = true): void {
+  if (!function_exists('imagecreatetruecolor')) return;
+  [$im, $type] = imgOpen($file); if (!$im) return; // GIF (maybe animated) and unknown formats: left as they are
+  $big = max(imagesx($im), imagesy($im));
+  if ($shrinkOriginal && $big > 1600) {
+    $size = (int)@filesize($file);
+    if (imgSave($im, $type, $file . '.new', 1600) && (int)@filesize($file . '.new') < $size) rename($file . '.new', $file); else @unlink($file . '.new');
+  }
+  $dir = dirname($file) . '/t'; if (!is_dir($dir)) @mkdir($dir, 0755, true);
+  if (is_dir($dir) && is_writable($dir)) {
+    $thumb = $dir . '/' . basename($file);
+    if ($big <= 640) @copy($file, $thumb); else imgSave($im, $type, $thumb, 640);
+  }
+  imagedestroy($im);
+}
+
+/* ---------- guest assistant: the instructions and the tools are built here, the page only sends the conversation ----------
+   Before, the page sent the whole prompt and the tool list, so anyone could use the API key as a free chatbot.
+   Now the page sends: mode (chat | nudge), lang, the guest's turns, the tool loop of this answer and, for a nudge, what the
+   visitor looked at. Everything is checked; the text of the site (assistente-sito.json) is read here, not sent by the page. */
+const AI_WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const AI_DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const AI_DAYS_EN = ['mon' => 'Mon', 'tue' => 'Tue', 'wed' => 'Wed', 'thu' => 'Thu', 'fri' => 'Fri', 'sat' => 'Sat', 'sun' => 'Sun'];
+const AI_DEFAULT_WINDOWS = ['mon' => [['12:00', '15:00'], ['19:00', '21:30']], 'tue' => [['12:00', '15:00'], ['19:00', '21:30']], 'wed' => [], 'thu' => [],
+  'fri' => [['12:00', '15:00'], ['19:00', '21:30']], 'sat' => [['11:00', '21:30']], 'sun' => [['11:00', '19:00']]];
+const AI_JOIN = ['it' => "Iscriviti alla lista d'attesa", 'en' => 'Join the waiting list', 'de' => 'Auf die Warteliste', 'sl' => 'Na čakalno listo', 'nl' => 'Op de wachtlijst'];
+const AI_LANG_NAME = ['it' => 'Italian', 'en' => 'English', 'de' => 'German', 'sl' => 'Slovenian', 'nl' => 'Dutch'];
+const AI_KIND = ['changes' => 'keeps changing date or time', 'idle' => 'stopped on the booking form without confirming', 'exit' => 'is moving to leave the page'];
+const AI_JSON_ONLY = "\n\n(Answer with only the JSON object.)";
+
+function aiSite(): array {
+  static $s = null; if ($s !== null) return $s;
+  $s = json_decode((string)@file_get_contents(__DIR__ . '/assistente-sito.json'), true);
+  return $s = is_array($s) ? $s : [];
+}
+function aiWindows(array $st): array { // same check as goodWindows() in the page; settings/main.windows set by the staff, otherwise the default hours
+  $w = $st['windows'] ?? null;
+  if (!is_array($w)) return AI_DEFAULT_WINDOWS;
+  foreach (AI_DAY_ORDER as $d) {
+    if (!isset($w[$d]) || !is_array($w[$d])) return AI_DEFAULT_WINDOWS;
+    foreach ($w[$d] as $r) if (!is_array($r) || count($r) !== 2 || !preg_match('/^\d\d:\d\d$/', (string)($r[0] ?? '')) || !preg_match('/^\d\d:\d\d$/', (string)($r[1] ?? '')) || $r[0] > $r[1]) return AI_DEFAULT_WINDOWS;
+  }
+  return $w;
+}
+function aiHoursEn(array $st): string {
+  $w = aiWindows($st); $open = []; $closed = [];
+  foreach (AI_DAY_ORDER as $d) {
+    if (!$w[$d]) $closed[] = AI_DAYS_EN[$d];
+    else $open[] = AI_DAYS_EN[$d] . ' ' . implode(' and ', array_map(fn($r) => $r[0] . '-' . $r[1], $w[$d]));
+  }
+  return implode('; ', $open) . ($closed ? '; closed ' . implode(', ', $closed) : '');
+}
+function aiUpcoming(array $events): array { // as the page: from today, by date and time, the first 12
+  $today = date('Y-m-d'); $ev = [];
+  foreach ($events as $e) if (is_array($e) && (string)($e['date'] ?? '') >= $today && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($e['date'] ?? ''))) $ev[] = $e;
+  usort($ev, fn($a, $b) => strcmp($a['date'] . ($a['time'] ?? ''), $b['date'] . ($b['time'] ?? '')));
+  return array_slice($ev, 0, 12);
+}
+function aiEventsText(array $events, string $lang): string {
+  $ev = aiUpcoming($events); if (!$ev) return '';
+  $s = fn($v) => trim(preg_replace('/\s+/u', ' ', (string)$v));
+  $lines = [];
+  foreach ($ev as $e) {
+    $head = '- ' . $e['date'] . ' (' . AI_WD[(int)date('w', strtotime($e['date']))] . '): ' . $s($e['title_it'] ?? '') . (!empty($e['title_en']) ? ' / ' . $s($e['title_en']) : '');
+    $when = !empty($e['allDay']) ? ', all day' : (!empty($e['time']) ? ', from ' . $s($e['time']) : '');
+    $cancelled = !empty($e['cancelled']);
+    if (!empty($e['soldOut']) && !$cancelled) { $lines[] = $head . $when . '. SOLD OUT: no more bookings for this event; invite the guest to join the waiting list (button «' . (AI_JOIN[$lang] ?? AI_JOIN['it']) . '» on the event or on that day in the calendar). Never promise a place.'; continue; }
+    if ($cancelled) { $lines[] = $head . '. CANCELLED: this event will not take place, do not offer it; follow the normal opening days.'; continue; }
+    $o = implode(' and ', array_filter([!empty($e['openLunch']) ? 'lunch 12:00-15:00' : '', !empty($e['openDinner']) ? 'dinner 19:00-21:30' : '']));
+    $lines[] = $head . $when . (!empty($e['price']) ? ', ' . $s($e['price']) : '') . (!empty($e['priceKids']) ? ', children 6-11: ' . $s($e['priceKids']) : '')
+      . ($o !== '' ? '. OPEN for table bookings: ' . $o : '. Book via the event page') . (!empty($e['link']) ? ' (' . $s($e['link']) . ')' : '');
+  }
+  return "Upcoming special events (a listed opening overrides the normal closed days):\n" . implode("\n", $lines) . "\n";
+}
+function aiRules(array $st, array $events, string $lang): string {
+  $full = (int)($st['showFullFrom'] ?? 50);
+  return "You are the booking assistant of Osteria Enoteca Dvor, a restaurant in San Floriano del Collio (Italy). " .
+  "Today is " . date('D M d Y') . " (" . date('Y-m-d') . "), local time " . date('H:i') . ". " .
+  "Opening (arrival times, a table is held 2 hours): " . aiHoursEn($st) . ". Arrivals every 30 minutes.\n" . aiEventsText($events, $lang) .
+  "Contacts: Via Castello 5, 34070 San Floriano del Collio (GO), about 6 km from Gorizia on the Slovenian border; tel +39 0481 090740; WhatsApp +39 392 388 3900; info@osteriadvor.com.\n" .
+  "For any question about the restaurant (menu, dishes, wines and prices, allergies, rooms, garden, directions, private events, company dinners, parties, communions, brunch, quotes) call the site_info tool and answer only from what it returns, in the guest's language, and add the page link when useful. If the site does not say, say so kindly and give the phone or WhatsApp. Never invent dishes, prices or services.\n" .
+  "You only help with tables, events and questions about this restaurant. For anything else (homework, code, other businesses, general chat) say kindly in one sentence that you can only help with Dvor, and set proposal to null.\n" .
+  "Always call the check_availability tool before proposing anything or saying a day is closed, and only state facts the tool returned (the tool knows special openings). Rules:\n" .
+  "- You speak as the friendly chef of the osteria: cheerful, warm, a little playful, with an occasional light food or wine touch (Collio wines, homemade pasta) and at most one emoji. Reply in the guest's language and keep it short (max 3 sentences, up to 5 when answering a question about the restaurant).\n" .
+  "- If ok is true, propose that exact date/time. If seatsLeft is 15 or less, you may say how many seats are left. If fullPct is " . $full . " or more, you may say the room is already fullPct% full at that time. Never mention the minimum number of guests, how many guests are booked, or that a dinner might not take place; for a dinner that is not yet confirmed just say we will email a confirmation the day before. If offer is set, mention it once. If discount > 0, mention once the discount percent off the bill, reserved for the first guests who book that service. When the room is not busy you may say seats are limited and booking is recommended, but never invent numbers of bookings or guests.\n" .
+  "- If ok is false, never say the restaurant is full unless reason is slot_full. If ok is true and suggestion is set, first confirm the requested evening can be booked, then mention that on the suggestion evening the room is already livelier, and let the guest choose; propose the requested evening unless the guest picks the other. For dinner_not_running say that evening is not available and warmly suggest the first alternative (an evening that is filling up, or lunch). For closed_day say we are closed that day.\n" .
+  "- If events is not empty, mention the event once (in the guest's language) and if ok is true the guest can book it right here, otherwise say they can book it from the event page.\n- Never invent availability, discounts or scarcity.\n" .
+  "- Guests choose between the à la carte menu (carta) and the tasting menu (degustazione); each guest can choose; set tasting to how many take the tasting menu if they say (the rest are à la carte), otherwise you may ask once. Do not invent dishes or prices (use site_info).\n- If you lack the date or party size, ask for it (proposal null).\n- Children aged 6 to 11 take a seat like adults: count them in party and set kids to how many of them are children. Do not ask about children unless the guest mentions them. Children under 6 are not counted in party: put them in notes (e.g. '1 bambino di 3 anni') and say the staff will prepare for them.\n" .
+  "Reply with only JSON: {\"reply\": string, \"lang\": \"it\"|\"en\"|\"de\"|\"sl\"|\"nl\"|other ISO code, \"proposal\": {\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM\",\"party\":number,\"kids\":number of children aged 6-11 included in party or 0,\"notes\":string,\"tasting\":number of guests taking the tasting menu or null} or null}";
+}
+/* what the visitor looked at (the page keeps the last 20 checks): only these fields, checked one by one */
+function aiJourney($j): array {
+  $out = [];
+  foreach (array_slice(is_array($j) ? $j : [], -20) as $x) {
+    if (!is_array($x)) continue;
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($x['date'] ?? '')) ? $x['date'] : '';
+    $out[] = '+' . max(0, min(86400, (int)($x['sec'] ?? 0))) . 's ' . (in_array($x['weekday'] ?? '', AI_WD, true) ? $x['weekday'] : '') . ' ' . $date . ' ' . (preg_match('/^\d{2}:\d{2}$/', (string)($x['time'] ?? '')) ? $x['time'] : '?')
+      . ' x' . max(0, min(200, (int)($x['party'] ?? 0))) . ' -> ' . (!empty($x['ok']) ? 'ok' : (preg_match('/^[a-z_]{1,40}$/', (string)($x['reason'] ?? '')) ? $x['reason'] : 'no'))
+      . (isset($x['dinnerGuests']) && is_numeric($x['dinnerGuests']) ? ' (dinner guests so far ' . (int)$x['dinnerGuests'] . ')' : '') . (!empty($x['discount']) ? ' discount ' . max(0, min(100, (int)$x['discount'])) . '%' : '');
+  }
+  return $out;
+}
+function aiNudgePrompt(array $st, array $events, string $lang, string $kind, array $journey, array $userMsgs): string {
+  $min = (int)($st['minGuests'] ?? 10);
+  return "You help Osteria Enoteca Dvor (restaurant, San Floriano del Collio) turn a hesitating website visitor into a booking. Today is " . date('Y-m-d') . " (" . AI_WD[(int)date('w')] . "). Open " . aiHoursEn($st) . ". " . aiEventsText($events, $lang) . "Dinner runs only with at least " . $min . " guests.\n" .
+  "The visitor " . (AI_KIND[$kind] ?? AI_KIND['idle']) . ". What they looked at on this page, oldest first:\n" . implode("\n", $journey) . "\n" .
+  ($userMsgs ? "Their chat messages: " . implode(' | ', $userMsgs) . "\n" : '') .
+  "1) Infer what they really want (preferred weekdays, lunch or dinner, time range, party size, price sensitivity, flexibility). 2) Use check_availability on the 1-3 options that best match, and pick the best one, favouring evenings that are closer to " . $min . " guests when it fits their wishes. 3) Write a short, warm message (" . (AI_LANG_NAME[$lang] ?? 'Italian') . ", max 2 sentences) proposing it. Only state facts check_availability returned (seats left, discount, offer). Never mention the minimum number of guests, guest counts, or that a dinner might not take place. Never invent scarcity or discounts, never say full unless reason is slot_full.\n" .
+  "Reply with only JSON: {\"intent\": string (one Italian sentence for the restaurant staff, e.g. 'Cerca una cena nel weekend per 4, flessibile sull\\'orario'), \"message\": string, \"proposal\": {\"date\":\"YYYY-MM-DD\",\"time\":\"HH:MM\",\"party\":number} or null}";
+}
+function aiTools(string $mode): array {
+  $t = [['name' => 'check_availability', 'description' => 'Checks a table for a date (YYYY-MM-DD), arrival time (HH:MM) and party size. Also returns events on that date (title, time, price, link). Returns (internal fields guestsSoFar/minGuests/neededAfterThisBooking are for your reasoning only, never tell the guest) ok, reason, seatsLeft, discount (percent off the bill, 0 if none), suggestion {date,time,guestsSoFar} (a fuller nearby evening), dinner {state, guestsSoFar, minGuests, neededAfterThisBooking}, offer and up to 3 alternatives {date,time,why}.',
+    'input_schema' => ['type' => 'object', 'properties' => ['date' => ['type' => 'string'], 'time' => ['type' => 'string'], 'party' => ['type' => 'number']], 'required' => ['date', 'time', 'party']]]];
+  if ($mode === 'chat') {
+    $site = aiSite();
+    $t[] = ['name' => 'site_info', 'description' => 'Returns the text of a page of the official website www.osteriadvor.com, and its link. Use it for any question that is not a table check: dishes, wines and prices, allergies, story and rooms, garden and grill, how to get here, contacts, opening hours, private events, company dinners, parties, communions and baptisms, breakfast and brunch, quotes. Topics: '
+      . implode('; ', array_map(fn($k) => $k . ' (' . ($site[$k]['about'] ?? '') . ')', array_keys($site))),
+      'input_schema' => ['type' => 'object', 'properties' => ['topic' => ['type' => 'string', 'enum' => array_keys($site) ?: ['casa']]], 'required' => ['topic']]];
+  }
+  return $t;
+}
+function aiSiteResult(array $input): string {
+  $site = aiSite(); $k = (string)($input['topic'] ?? '');
+  $x = $site[$k] ?? ($site['casa'] ?? ['url' => 'https://www.osteriadvor.com/', 'text' => '']);
+  return json_encode(['url' => (string)($x['url'] ?? ''), 'text' => (string)($x['text'] ?? '')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+/* the guest's conversation: plain texts, user first, roles alternating (two in a row are joined, as the page did) */
+function aiTurns($turns, int $max = 10): array {
+  $out = [];
+  foreach (array_slice(is_array($turns) ? $turns : [], -$max) as $m) {
+    if (!is_array($m) || !in_array($m['role'] ?? '', ['user', 'assistant'], true) || !is_string($m['content'] ?? null)) continue;
+    $c = mb_substr(trim($m['content']), 0, $m['role'] === 'user' ? 1000 : 1500); if ($c === '') continue;
+    $n = count($out);
+    if ($n && $out[$n - 1]['role'] === $m['role']) $out[$n - 1]['content'] .= "\n\n" . $c; else $out[] = ['role' => $m['role'], 'content' => $c];
+  }
+  while ($out && $out[0]['role'] !== 'user') array_shift($out);
+  return $out;
+}
+/* the tool rounds of this answer: what the model asked (assistant) and what the page answered (user, tool_result).
+   Only known tools; site_info is answered here from assistente-sito.json, whatever the page sent. */
+function aiLoop($loop, array $allowed): ?array {
+  $loop = is_array($loop) ? $loop : []; if (count($loop) > 12) return null;
+  $out = []; $pending = [];
+  foreach (array_values($loop) as $i => $m) {
+    $want = $i % 2 === 0 ? 'assistant' : 'user';
+    if (!is_array($m) || ($m['role'] ?? '') !== $want || !is_array($m['content'] ?? null) || !$m['content'] || count($m['content']) > 8) return null;
+    $blocks = [];
+    if ($want === 'assistant') {
+      $pending = [];
+      foreach ($m['content'] as $b) {
+        if (!is_array($b)) return null;
+        if (($b['type'] ?? '') === 'text') { $blocks[] = ['type' => 'text', 'text' => mb_substr((string)($b['text'] ?? ''), 0, 4000)]; continue; }
+        if (($b['type'] ?? '') !== 'tool_use' || !in_array($b['name'] ?? '', $allowed, true) || !preg_match('/^[A-Za-z0-9_-]{1,100}$/', (string)($b['id'] ?? ''))) return null;
+        $input = is_array($b['input'] ?? null) ? $b['input'] : [];
+        if (strlen((string)json_encode($input)) > 500) return null;
+        $blocks[] = ['type' => 'tool_use', 'id' => $b['id'], 'name' => $b['name'], 'input' => (object)$input];
+        $pending[$b['id']] = ['name' => $b['name'], 'input' => $input];
+      }
+      if (!$pending) return null; // a round without a tool call ends the answer: nothing can follow it
+    } else {
+      foreach ($m['content'] as $b) {
+        if (!is_array($b) || ($b['type'] ?? '') !== 'tool_result' || !isset($pending[$b['tool_use_id'] ?? ''])) return null;
+        $u = $pending[$b['tool_use_id']]; unset($pending[$b['tool_use_id']]);
+        $content = $u['name'] === 'site_info' ? aiSiteResult($u['input']) : mb_substr(is_string($b['content'] ?? null) ? $b['content'] : '', 0, 6000);
+        $r = ['type' => 'tool_result', 'tool_use_id' => $b['tool_use_id'], 'content' => $content];
+        if (!empty($b['is_error']) && $u['name'] !== 'site_info') $r['is_error'] = true;
+        $blocks[] = $r;
+      }
+      if ($pending) return null; // every tool call needs its answer
+    }
+    $out[] = ['role' => $want, 'content' => $blocks];
+  }
+  if ($out && end($out)['role'] !== 'user') return null; // the model is always asked after the tool answers
+  return $out;
+}
+/* the whole request for the model; null when something is not as the page sends it */
+function aiRequest(array $in, array $st, array $events): ?array {
+  $mode = in_array($in['mode'] ?? '', ['chat', 'nudge'], true) ? $in['mode'] : '';
+  if ($mode === '') return null;
+  $lang = preg_match('/^[a-z]{2}$/', (string)($in['lang'] ?? '')) ? $in['lang'] : 'it';
+  $tools = aiTools($mode);
+  $loop = aiLoop($in['loop'] ?? [], array_column($tools, 'name'));
+  if ($loop === null) return null;
+  if ($mode === 'chat') {
+    $turns = aiTurns($in['turns'] ?? []);
+    if (!$turns || end($turns)['role'] !== 'user') return null;
+    $turns[count($turns) - 1]['content'] .= AI_JSON_ONLY;
+    $system = aiRules($st, $events, $lang); $messages = array_merge($turns, $loop);
+  } else {
+    $user = array_map(fn($m) => $m['content'], array_filter(aiTurns($in['turns'] ?? []), fn($m) => $m['role'] === 'user'));
+    $kind = isset(AI_KIND[$in['kind'] ?? '']) ? $in['kind'] : 'idle';
+    $system = null; $messages = array_merge([['role' => 'user', 'content' => aiNudgePrompt($st, $events, $lang, $kind, aiJourney($in['journey'] ?? []), $user) . AI_JSON_ONLY]], $loop);
+  }
+  $body = ['max_tokens' => 1024, 'messages' => $messages, 'tools' => $tools];
+  if ($system !== null) $body['system'] = $system;
+  return $body;
+}
+
 if (defined('DVOR_NO_REQUEST')) return; // included by a command-line tool (strumenti/promemoria.php)
 
 /* ---------- request ---------- */
@@ -633,6 +857,7 @@ if (($_GET['op'] ?? '') === 'upload') {
   if (!is_dir($dir) || !is_writable($dir)) fail('server_error', 'La cartella uploads non è scrivibile sul server', 500);
   if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) fail('server_error', 'Immagine non salvata sul server', 500);
   @chmod("$dir/$name", 0644);
+  try { imgPrepare("$dir/$name"); } catch (Throwable $e) { error_log('dvor img: ' . $e->getMessage()); } // the picture is saved anyway
   out(['id' => $name, 'url' => 'uploads/' . $name]);
 }
 
@@ -1123,25 +1348,32 @@ switch ($op) {
     out(['mails' => $res]);
   }
 
-  case 'claude': {
+  case 'claude': { // the guest assistant (chat and nudges); prompt and tools come from aiRequest(), not from the page
     if (empty($C['anthropic_api_key'])) fail('not_granted', 'Assistente non configurato', 403);
     if (!empty(settingsMain()['botOff'])) fail('not_granted', 'Assistente spento dallo staff', 403); // ⚙ → Assistente
+    if (strlen((string)json_encode($in)) > 60000) fail('bad_request', 'Richiesta troppo grande');
+    $body = aiRequest($in, settingsMain(), load('events'));
+    if ($body === null) fail('bad_request', 'Richiesta non valida');
     rateLimit('ai', 40, 600);
-    $body = [
-      'model' => $C['anthropic_model'] ?: 'claude-haiku-5-5',
-      'max_tokens' => 1024,
-      'messages' => $in['messages'] ?? [],
-    ];
-    if (!empty($in['system'])) $body['system'] = (string)$in['system'];
-    if (!empty($in['tools'])) $body['tools'] = $in['tools'];
-    if (strlen(json_encode($body)) > 200000) fail('bad_request', 'Richiesta troppo grande');
+    /* all guests together: at most ai_daily calls in 24 hours (config.php, default 2000), so a script cannot run up the bill */
+    $q = db()->prepare('SELECT COUNT(*) FROM rate_hits WHERE k LIKE ? AND ts > ?'); $q->execute(['ai|%', time() - 86400]);
+    if ((int)$q->fetchColumn() > (int)($C['ai_daily'] ?? 2000)) fail('rate_limited', 'Assistente molto richiesto oggi: usa il modulo qui sotto', 429);
+    $body = ['model' => $C['anthropic_model'] ?: 'claude-haiku-5-5'] + $body;
     $ch = curl_init('https://api.anthropic.com/v1/messages');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
       CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $C['anthropic_api_key'], 'anthropic-version: 2023-06-01'],
-      CURLOPT_POSTFIELDS => json_encode($body)]);
+      CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE)]);
     $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     if ($res === false) fail('upstream', 'Assistente non raggiungibile', 502);
-    http_response_code($code ?: 502); echo $res; exit;
+    /* only what the page uses goes back */
+    $j = json_decode((string)$res, true);
+    if ($code !== 200 || !is_array($j)) { error_log('dvor ai: HTTP ' . $code . ' ' . substr((string)$res, 0, 300)); fail('upstream', 'Assistente non disponibile, riprova tra poco', 502); }
+    $content = [];
+    foreach (($j['content'] ?? []) as $b) {
+      if (($b['type'] ?? '') === 'text') $content[] = ['type' => 'text', 'text' => (string)$b['text']];
+      elseif (($b['type'] ?? '') === 'tool_use') $content[] = ['type' => 'tool_use', 'id' => (string)$b['id'], 'name' => (string)$b['name'], 'input' => $b['input'] ?? (object)[]];
+    }
+    out(['content' => $content, 'stop_reason' => (string)($j['stop_reason'] ?? '')]);
   }
 
   default:

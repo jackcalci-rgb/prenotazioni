@@ -47,6 +47,7 @@ return [
   // Facoltativo: chat dello chef. Senza chiave la chat non compare.
   'anthropic_api_key' => '',
   'anthropic_model'   => 'claude-haiku-5-5',
+  'ai_daily'          => 2000,                 // assistente: richieste massime in 24 ore per tutti gli ospiti insieme
   'campaign_model'    => 'claude-sonnet-5-5', // chi scrive le campagne email (Marketing → «Scrivi con Claude»): un modello che scrive meglio
 
   // Cartella del registro email (mail.log) e dei vecchi file JSON da importare. Meglio fuori dalla cartella pubblica.

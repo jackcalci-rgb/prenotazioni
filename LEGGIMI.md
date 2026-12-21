@@ -25,6 +25,9 @@ Sistema di prenotazione tavoli di **prenota.osteriadvor.com**. Contiene la pagin
 | `strumenti/sito-eventi.php` | Collega `eventi.html` del sito principale agli eventi dell'area staff, mette la striscia «Cancellato» sugli eventi annullati e aggiunge l'avviso a comparsa (lo lancia `aggiorna.sh`) |
 | `waitlist.php` | Eventi «Sold out» e lista d'attesa: blocco delle prenotazioni, iscrizioni, email e avvisi allo staff (usato da `api.php`) |
 | `strumenti/sito/avviso-eventi.js` | Avviso a comparsa sul sito principale quando un evento è annullato (copiato sul sito da `sito-eventi.php`) |
+| `assistente-sito.json` | Il testo del sito osteriadvor.com (menù, vini, servizi) che l'assistente consulta. Lo legge il server: la pagina non lo scarica più |
+| `strumenti/miniature.php` | Copie piccole (640 px, in `uploads/t/`) delle locandine già caricate, per le schede degli eventi (lo lancia `aggiorna.sh`). Le nuove immagini le fa da solo il caricamento, che riduce anche l'originale a 1600 px |
+| `strumenti/nginx-prenota.conf`, `strumenti/nginx-prenota-intestazioni.conf` | Regole di nginx: compressione, intestazioni di sicurezza, `.git` e file interni non leggibili dal browser. `aggiorna.sh` le copia in `/etc/nginx/` e le aggancia al blocco di prenota in `nginx.conf`, dopo `nginx -t` (se il controllo fallisce rimette com'era) |
 | `strumenti/vai-live.php` | Cancella le prenotazioni di prova rimaste dai test e mette la copertina di San Martino (lo lancia `aggiorna.sh`) |
 | `strumenti/promemoria.php` | Manda i promemoria via email prima dell'arrivo (da cron) |
 | `strumenti/database.sh` | Crea il database MySQL e ci copia i vecchi file JSON |
@@ -239,4 +242,8 @@ Area staff, ⚙ **Eventi**: accanto all'evento c'è il pulsante rosso **Sold out
 **Togli sold out** riapre le prenotazioni dal sito. Se c'è gente in lista, compare **✉ Avvisa la lista**: manda a tutti l'email «Si sono liberati dei posti» con il link per prenotare (chi prima arriva).
 
 Il sito principale si aggiorna da solo con `aggiorna.sh` (lancia `strumenti/sito-eventi.php`, che aggiunge la striscia «Sold out» e il pulsante «Lista d'attesa» a `eventi.html` e alla home).
+
+## Assistente: cosa manda la pagina
+
+La pagina manda al server solo la conversazione dell'ospite (modo `chat` o `nudge`, lingua, messaggi, risultati del controllo posti). Le istruzioni dell'assistente, l'elenco degli strumenti, gli orari e gli eventi li scrive il server (`aiRequest()` in `api.php`), e la risposta di `site_info` la prende da `assistente-sito.json`. Così la chiave Anthropic non si può usare come chatbot generico. Limiti: 40 richieste ogni 10 minuti per indirizzo e `ai_daily` (in `config.php`, di solito 2000) richieste in 24 ore per tutti gli ospiti insieme; oltre, la pagina invita a usare il modulo.
 
