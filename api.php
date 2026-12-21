@@ -568,6 +568,7 @@ function cleanBooking(array $x, bool $staff = false): array {
   ];
   $b['kids'] = kidsFor($x['kids'] ?? 0, $b['party']);
   if (isset($x['marketing'])) $b['marketing'] = !empty($x['marketing']); // guest form: the marketing consent box; staff form: only when ticked
+  if (!empty($x['feedbackOk'])) $b['feedbackOk'] = true; // «you may message me once after the visit»: the only guests the staff may ask for a Google review
   if (is_array($x['utm'] ?? null)) { // campaign that brought the guest to the page (utm_*, gclid, fbclid)
     $u = [];
     foreach (['source', 'medium', 'campaign', 'content', 'term', 'gclid', 'fbclid', 'ref'] as $k) if (is_scalar($x['utm'][$k] ?? null) && trim((string)$x['utm'][$k]) !== '') $u[$k] = $s($x['utm'][$k], 200);
@@ -1096,6 +1097,32 @@ switch ($op) {
     waitNotifyAll($C, $in);
   }
 
+  case 'wa_review': { // review request from the WhatsApp bot (Meta Cloud API, approved template), one per booking
+    if (!$staff) fail('not_granted', 'Solo staff', 403);
+    $url = (string)($C['wa_bot_url'] ?? ''); $key = (string)($C['wa_bot_key'] ?? '');
+    if ($url === '' || $key === '') fail('not_configured', 'collegamento con il bot WhatsApp non ancora attivo', 501);
+    $id = (string)($in['id'] ?? ''); $b = preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) ? getDoc('bookings', $id) : null;
+    if ($b === null) fail('not_found', 'Prenotazione non trovata', 404);
+    if (($b['arrival'] ?? '') !== 'in' || empty($b['feedbackOk'])) fail('not_granted', 'Ospite non arrivato o senza consenso', 403);
+    if (!empty($b['reviewAsk']['at'])) fail('already', 'Richiesta già inviata', 409);
+    if ((strtotime((string)($b['date'] ?? '')) ?: 0) < strtotime('-30 days')) fail('too_late', 'Sono passati più di 30 giorni dalla visita', 403);
+    $to = preg_replace('/\D/', '', (string)($in['to'] ?? ''));
+    $tpl = preg_replace('/[^a-z0-9_]/', '', (string)($in['template'] ?? 'recensione_dvor'));
+    $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 5);
+    if (strlen($to) < 8) fail('bad_request', 'Numero non valido');
+    /* the bot refuses numbers that wrote STOP (code «stop») and sends each idempotency key once */
+    $ch = curl_init(rtrim($url, '/') . '/api/send-template');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+      CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
+      CURLOPT_POSTFIELDS => json_encode(['to' => $to, 'template' => $tpl, 'lang' => (string)($b['lang'] ?? 'it'), 'vars' => $vars, 'idempotencyKey' => 'review-' . $id, 'kind' => 'review'])]);
+    $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $j = is_string($raw) ? json_decode($raw, true) : null;
+    if ($code < 200 || $code >= 300 || empty($j['ok'])) {
+      if (($j['error'] ?? '') === 'stop') fail('stop', 'Questo cliente ha scritto STOP: niente messaggi', 409);
+      fail('wa_failed', 'il bot WhatsApp non ha inviato (' . ($j['error'] ?? $code) . ')', 502);
+    }
+    out(['ok' => true, 'messageId' => (string)($j['messageId'] ?? '')]);
+  }
   case 'resend': {
     if (!$staff) fail('not_granted', 'Solo staff', 403);
     $id = (string)($in['id'] ?? ''); $b = preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) ? getDoc('bookings', $id) : null;

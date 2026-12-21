@@ -385,6 +385,25 @@ html.staff body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .tdside{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem;display:flex;flex-direction:column;gap:1rem}
 .tdside .kn{border-top:1px solid var(--line);padding-top:1rem;display:flex;flex-direction:column;gap:.5rem}
 #bkdlg .in{padding:1.1rem 1.1rem 1.3rem}
+/* review request (Oggi → Recensioni da chiedere, booking detail, message sheet) */
+.rvbox{display:flex;flex-direction:column;gap:.6rem;margin-top:1rem}
+.rv-hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.rv-hd h3{font-size:1.25rem}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(23rem,1fr));gap:.5rem}
+@media (max-width:520px){.rv-list{grid-template-columns:minmax(0,1fr)}}
+.rv-row{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.6rem .75rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.rv-who{display:flex;flex-direction:column;min-width:0}.rv-who b{font-weight:500}
+.rv-go{white-space:nowrap}
+.rv-warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:.45rem .7rem}
+.rv-line{display:flex;flex-direction:column;gap:.45rem;font-size:.9rem;border-top:1px solid var(--line);padding-top:.8rem}
+.rv-line.done span{color:var(--ok)}.rv-line.off span{color:var(--muted)}
+.bigb.wa,.btn.wa,#rvdlg .btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
+#rvdlg .in{padding:1.2rem;display:flex;flex-direction:column;gap:.8rem}
+#rv-txt{min-height:8.5rem;font:inherit;line-height:1.45}
+#rv-txt[readonly]{background:var(--alt);color:var(--ink)}
+.rv-bubble{font-size:.8rem;color:var(--muted)}
+.rv-acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+@media (max-width:899px){#rvdlg{margin:auto 0 0;max-width:none;width:100%;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}}
 @media (max-width:899px){
   #bkdlg{margin:auto 0 0;max-width:none;width:100%;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}
 }
@@ -662,6 +681,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
         <label>Note<input id="mb-notes" placeholder="Seggiolone, allergie, compleanno…"></label>
         <label style="flex-direction:row;align-items:center;gap:.5rem"><input type="checkbox" id="mb-send" style="width:auto" checked>Manda all'ospite l'email di conferma con il calendario (se c'è l'email)</label>
         <label style="flex-direction:row;align-items:center;gap:.5rem"><input type="checkbox" id="mb-mkt" style="width:auto">L'ospite accetta di ricevere novità e offerte (consenso marketing)</label>
+        <label style="flex-direction:row;align-items:center;gap:.5rem"><input type="checkbox" id="mb-fb" style="width:auto">L'ospite accetta un messaggio dopo la visita per chiedere un parere</label>
         <p class="small" id="mb-info" aria-live="polite"></p>
         <div class="row" style="align-items:center"><button class="btn" type="submit" id="mb-save">Aggiungi prenotazione</button><span class="small muted" id="mb-msg" aria-live="polite"></span></div>
       </form>
@@ -756,6 +776,19 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
         <div class="row"><button class="btn" id="s-save" type="button">Salva regole e orari</button><span class="small muted" id="s-msg"></span></div>
         <p class="small muted" id="s-ro" hidden>Solo il proprietario o chi modifica può cambiare le regole.</p>
       </div>
+      <div class="card stack" id="rvset">
+        <h2>Recensioni Google</h2>
+        <p class="small muted">Dopo la visita, a chi ha spuntato «Potete scrivermi dopo la visita», lo staff manda un solo messaggio WhatsApp con il link per scrivere la recensione. Si chiede a tutti allo stesso modo, una recensione sincera, mai solo ai più contenti e mai con sconti, caffè o regali in cambio (regole di Google e legge italiana: entro 30 giorni dalla visita).</p>
+        <label>Link per scrivere la recensione<input id="rv-link" type="url" placeholder="https://g.page/r/…/review"></label>
+        <p class="small muted">Lo trovi nel Profilo dell'attività su Google → «Chiedi recensioni» → copia il link.</p>
+        <div class="row">
+          <label>Come parte il messaggio<select id="rv-mode"><option value="direct">Dal numero WhatsApp di Dvor, tramite il bot (modello Meta)</option><option value="chat">Apre WhatsApp sul telefono dello staff</option></select></label>
+          <label>Nome del modello approvato su Meta<input id="rv-tpl" placeholder="recensione_dvor"></label>
+        </div>
+        <label>Testo in italiano, solo per «Apre WhatsApp» (vuoto = quello proposto). {nome}, {quando} e {link} si riempiono da soli<textarea id="rv-msg-it" rows="3"></textarea></label>
+        <label>Testo in inglese<textarea id="rv-msg-en" rows="3"></textarea></label>
+        <div class="row" style="align-items:center"><button class="btn" type="button" id="rv-save">Salva</button><button class="btn ghost" type="button" id="rv-test">Prova il link</button><span class="small muted" id="rv-smsg" aria-live="polite"></span></div>
+      </div>
       <div class="card stack" id="blbox">
         <div class="row" style="justify-content:space-between;align-items:center"><h2>Lista nera</h2><span class="pill s-closed" id="bl-count">0</span></div>
         <p class="small muted">Ospiti segnati «No show». Quando uno di loro prenota di nuovo, con lo stesso telefono o la stessa email, lo vedi segnalato in rosso e l'email allo staff lo indica nell'oggetto.</p>
@@ -843,6 +876,17 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
   </form>
 </dialog>
 <dialog id="bkdlg" aria-label="Prenotazione"><div class="in" id="bk-body"></div></dialog>
+<dialog id="rvdlg" aria-labelledby="rv-title">
+  <div class="in">
+    <h2 id="rv-title">⭐ Chiedi una recensione</h2>
+    <p class="small muted" id="rv-to"></p>
+    <label>Messaggio<textarea id="rv-txt"></textarea></label>
+    <p class="small muted rv-bubble" id="rv-from"></p>
+    <p class="small rv-warn" id="rv-ph" hidden>Manca ancora il link di Dvor su Google: nel messaggio c'è un segnaposto. Lo aggiungi da ⚙ → Recensioni Google.</p>
+    <div class="rv-acts"><button class="btn wa" type="button" id="rv-send">Invia</button><button class="btn ghost" type="button" id="rv-alt" hidden>Apri WhatsApp sul telefono</button><button class="btn ghost" type="button" id="rv-close">Chiudi</button></div>
+    <p class="small" id="rv-msg" aria-live="polite"></p>
+  </div>
+</dialog>
 <dialog id="eddlg" aria-labelledby="ed-title">
   <form class="in stack" id="ed-form" autocomplete="off">
     <h2 id="ed-title">Modifica prenotazione</h2>
@@ -1077,6 +1121,9 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
       return Promise.resolve(null);
     }
   };
+
+  /* staff: review request sent by the WhatsApp bot (approved Meta template), through api.php */
+  window.DVOR_WA_SEND = function (x) { return call({ op: "wa_review", id: x.id, to: x.to, template: x.template, lang: x.lang, vars: x.vars }) };
 
   /* staff: email confirmation sent by the server */
   window.DVOR_RESEND = function (b, btn) {
@@ -1320,11 +1367,11 @@ de:{fullPct:"Der Saal ist schon zu {p}% belegt",fullShort:"{p}% belegt",lastSeat
 sl:{fullPct:"Jedilnica je že {p}% polna",fullShort:"{p}% polno",lastSeats:"Zadnja mesta",event:"Dogodek",pickTime:"Izberite uro",noTimes:"Za to število oseb ni prostih ur.",prevM:"Prejšnji mesec",nextM:"Naslednji mesec",allDay:"ves dan",events:"Prihajajoči dogodki",evLink:"Na stran dogodka",close:"Zapri",menu:"Meni",carta:"À la carte",degustazione:"Degustacijski meni",email:"E-pošta",discount:"{p}% popusta na račun za to rezervacijo",better:"{d} je v jedilnici že več gostov. Bi raje ta večer?",title:"Rezerviraj mizo",ask:"Napišite nam, kaj želite",askSub:"Na primer: »Štirje v petek okoli 20h, ena oseba vegetarijanka«.",msg:"Sporočilo",send:"Pošlji",manual:"Ali izberite sami",manualOnly:"Izberite dan in uro",aiOff:"Pomočnik je začasno izklopljen: spodaj izberite dan in uro.",date:"Datum",party:"Osebe",time:"Ura",check:"Preveri",thinking:"Preverjam razpoložljivost…",yourTable:"Vaša miza",name:"Ime",phone:"Telefon",notes:"Opombe (alergije, priložnosti)",book:"Potrdi rezervacijo",people:"oseb",lunch:"Kosilo",dinner:"Večerja",available:"Na voljo",notAvail:"Ni na voljo",closed:"Zaprto",seatsLeft:"Ob tej uri je še {n} mest",needN:"Za potrditev večerje manjka še {n} gostov",dinnerOk:"Večerja potrjena",pendingNote:"Potrditev vam pošljemo po e-pošti dan prej.",alts:"Druge možnosti",booked:"Rezervacija shranjena",mine:"Vaše rezervacije",cancel:"Prekliči",keep:"Obdržim rezervacijo",cancelAnyway:"Vseeno prekliči",beforeCancel:"Pred preklicem: jo raje prestavimo?",offer:"Za vas: {o}",nudgeTitle:"Še razmišljate?",choose:"Izberi",cancelled:"Preklicano",confirmed:"Potrjeno",pending:"Prejeto",errName:"Vpišite ime, telefon in veljaven e-naslov.",errSave:"Shranjevanje ni uspelo. Poskusite znova.",aiErr:"Pomočnik se ni odzval. Uporabite obrazec spodaj."},
 nl:{fullPct:"De zaal is al voor {p}% vol",fullShort:"{p}% vol",lastSeats:"Laatste plaatsen",event:"Evenement",pickTime:"Kies een tijd",noTimes:"Geen vrije tijden voor dit aantal personen.",prevM:"Vorige maand",nextM:"Volgende maand",allDay:"de hele dag",events:"Komende evenementen",evLink:"Naar de evenementpagina",close:"Sluiten",menu:"Menu",carta:"À la carte",degustazione:"Proeverijmenu",email:"E-mail",discount:"{p}% korting op de rekening bij deze reservering",better:"Op {d} is het al gezellig druk. Liever die avond?",title:"Reserveer een tafel",ask:"Vertel ons wat je wilt",askSub:"Bijvoorbeeld: “Met z'n vieren vrijdag rond 20 uur, één vegetariër”.",msg:"Bericht",send:"Verstuur",manual:"Of kies zelf",manualOnly:"Kies een dag en tijd",aiOff:"De assistent is gepauzeerd: kies hieronder een dag en tijd.",date:"Datum",party:"Personen",time:"Tijd",check:"Controleer",thinking:"Beschikbaarheid controleren…",yourTable:"Jouw tafel",name:"Naam",phone:"Telefoon",notes:"Opmerkingen (allergieën, gelegenheden)",book:"Reservering bevestigen",people:"personen",lunch:"Lunch",dinner:"Diner",available:"Beschikbaar",notAvail:"Niet beschikbaar",closed:"Gesloten",seatsLeft:"Nog {n} plaatsen op dit tijdstip",needN:"Nog {n} gasten nodig om het diner te bevestigen",dinnerOk:"Diner bevestigd",pendingNote:"We mailen je de dag ervoor een bevestiging.",alts:"Alternatieven",booked:"Reservering opgeslagen",mine:"Jouw reserveringen",cancel:"Annuleren",keep:"Reservering houden",cancelAnyway:"Toch annuleren",beforeCancel:"Voor je annuleert: zullen we hem verzetten?",offer:"Voor jou: {o}",nudgeTitle:"Twijfel je nog?",choose:"Kies",cancelled:"Geannuleerd",confirmed:"Bevestigd",pending:"Ontvangen",errName:"Vul naam, telefoon en een geldig e-mailadres in.",errSave:"Opslaan mislukt. Probeer het zo opnieuw.",aiErr:"De assistent antwoordde niet. Gebruik het formulier."}
 };
-var T2={it:{mkt:"Voglio ricevere da Dvor novità su eventi, serate e offerte (facoltativo, puoi annullare quando vuoi)",addCal:"Aggiungi al tuo calendario",doneT:"Prenotazione registrata",mailTo:"Ti mandiamo la conferma via email a {e}. Non la trovi? Guarda nella cartella Spam e segnala «Non è spam»: così le prossime ti arrivano subito.",limited:"Posti limitati · prenotazione consigliata",firstDisc:"Sconto del {p}% riservato a chi prenota per primo questo turno",recentH:"Ultima prenotazione ricevuta {n} fa",recentN:"{n} prenotazioni ricevute negli ultimi 7 giorni",min:"{n} min",hr:"{n} ore"},
-en:{mkt:"I would like to hear from Dvor about events, special evenings and offers (optional, unsubscribe anytime)",addCal:"Add to your calendar",doneT:"Booking saved",mailTo:"We will email your confirmation to {e}. Can't find it? Check your Spam folder and mark it as «Not spam» so the next ones reach your inbox.",limited:"Limited seats · booking recommended",firstDisc:"{p}% off, reserved for the first to book this service",recentH:"Last booking received {n} ago",recentN:"{n} bookings received in the last 7 days",min:"{n} min",hr:"{n} hours"},
-de:{mkt:"Ich möchte von Dvor über Veranstaltungen, Themenabende und Angebote informiert werden (freiwillig, jederzeit widerrufbar)",addCal:"Zum Kalender hinzufügen",doneT:"Reservierung gespeichert",mailTo:"Wir senden die Bestätigung per E-Mail an {e}. Nicht gefunden? Schauen Sie im Spam-Ordner nach und markieren Sie sie als «Kein Spam».",limited:"Begrenzte Plätze · Reservierung empfohlen",firstDisc:"{p}% Rabatt für die ersten, die diesen Termin reservieren",recentH:"Letzte Reservierung vor {n}",recentN:"{n} Reservierungen in den letzten 7 Tagen",min:"{n} Min.",hr:"{n} Std."},
-sl:{mkt:"Želim prejemati novice Dvora o dogodkih, tematskih večerih in ponudbah (neobvezno, odjava kadar koli)",addCal:"Dodaj v koledar",doneT:"Rezervacija shranjena",mailTo:"Potrditev vam pošljemo na {e}. Je ne najdete? Poglejte v mapo Vsiljena pošta in jo označite kot «Ni vsiljena pošta».",limited:"Omejeno število mest · priporočamo rezervacijo",firstDisc:"{p}% popusta za prve, ki rezervirajo ta termin",recentH:"Zadnja rezervacija pred {n}",recentN:"{n} rezervacij v zadnjih 7 dneh",min:"{n} min",hr:"{n} h"},
-nl:{mkt:"Ik ontvang graag nieuws van Dvor over evenementen, themaavonden en aanbiedingen (optioneel, altijd op te zeggen)",addCal:"Zet in je agenda",doneT:"Reservering opgeslagen",mailTo:"We mailen je bevestiging naar {e}. Niet gevonden? Kijk in je spammap en markeer hem als «Geen spam».",limited:"Beperkt aantal plaatsen · reserveren aanbevolen",firstDisc:"{p}% korting voor wie deze shift als eerste reserveert",recentH:"Laatste reservering {n} geleden",recentN:"{n} reserveringen in de afgelopen 7 dagen",min:"{n} min",hr:"{n} uur"}};
+var T2={it:{fb:"Dopo la visita potete scrivermi una volta su WhatsApp per chiedermi un parere (facoltativo)",mkt:"Voglio ricevere da Dvor novità su eventi, serate e offerte (facoltativo, puoi annullare quando vuoi)",addCal:"Aggiungi al tuo calendario",doneT:"Prenotazione registrata",mailTo:"Ti mandiamo la conferma via email a {e}. Non la trovi? Guarda nella cartella Spam e segnala «Non è spam»: così le prossime ti arrivano subito.",limited:"Posti limitati · prenotazione consigliata",firstDisc:"Sconto del {p}% riservato a chi prenota per primo questo turno",recentH:"Ultima prenotazione ricevuta {n} fa",recentN:"{n} prenotazioni ricevute negli ultimi 7 giorni",min:"{n} min",hr:"{n} ore"},
+en:{fb:"You may message me once on WhatsApp after my visit to ask how it went (optional)",mkt:"I would like to hear from Dvor about events, special evenings and offers (optional, unsubscribe anytime)",addCal:"Add to your calendar",doneT:"Booking saved",mailTo:"We will email your confirmation to {e}. Can't find it? Check your Spam folder and mark it as «Not spam» so the next ones reach your inbox.",limited:"Limited seats · booking recommended",firstDisc:"{p}% off, reserved for the first to book this service",recentH:"Last booking received {n} ago",recentN:"{n} bookings received in the last 7 days",min:"{n} min",hr:"{n} hours"},
+de:{fb:"Sie dürfen mir nach dem Besuch einmal per WhatsApp schreiben und nach meiner Meinung fragen (freiwillig)",mkt:"Ich möchte von Dvor über Veranstaltungen, Themenabende und Angebote informiert werden (freiwillig, jederzeit widerrufbar)",addCal:"Zum Kalender hinzufügen",doneT:"Reservierung gespeichert",mailTo:"Wir senden die Bestätigung per E-Mail an {e}. Nicht gefunden? Schauen Sie im Spam-Ordner nach und markieren Sie sie als «Kein Spam».",limited:"Begrenzte Plätze · Reservierung empfohlen",firstDisc:"{p}% Rabatt für die ersten, die diesen Termin reservieren",recentH:"Letzte Reservierung vor {n}",recentN:"{n} Reservierungen in den letzten 7 Tagen",min:"{n} Min.",hr:"{n} Std."},
+sl:{fb:"Po obisku mi lahko enkrat pišete na WhatsApp in me vprašate za mnenje (neobvezno)",mkt:"Želim prejemati novice Dvora o dogodkih, tematskih večerih in ponudbah (neobvezno, odjava kadar koli)",addCal:"Dodaj v koledar",doneT:"Rezervacija shranjena",mailTo:"Potrditev vam pošljemo na {e}. Je ne najdete? Poglejte v mapo Vsiljena pošta in jo označite kot «Ni vsiljena pošta».",limited:"Omejeno število mest · priporočamo rezervacijo",firstDisc:"{p}% popusta za prve, ki rezervirajo ta termin",recentH:"Zadnja rezervacija pred {n}",recentN:"{n} rezervacij v zadnjih 7 dneh",min:"{n} min",hr:"{n} h"},
+nl:{fb:"Jullie mogen me na mijn bezoek één keer via WhatsApp om mijn mening vragen (optioneel)",mkt:"Ik ontvang graag nieuws van Dvor over evenementen, themaavonden en aanbiedingen (optioneel, altijd op te zeggen)",addCal:"Zet in je agenda",doneT:"Reservering opgeslagen",mailTo:"We mailen je bevestiging naar {e}. Niet gevonden? Kijk in je spammap en markeer hem als «Geen spam».",limited:"Beperkt aantal plaatsen · reserveren aanbevolen",firstDisc:"{p}% korting voor wie deze shift als eerste reserveert",recentH:"Laatste reservering {n} geleden",recentN:"{n} reserveringen in de afgelopen 7 dagen",min:"{n} min",hr:"{n} uur"}};
 for(var _l in T2)for(var _k in T2[_l])if(T[_l])T[_l][_k]=T2[_l][_k];
 var T3={
 it:{edit:"Modifica",editTitle:"Modifica la prenotazione",save:"Salva le modifiche",saving:"Salvo…",saved:"Prenotazione aggiornata. Ti abbiamo mandato un'email con i nuovi dati.",savedNotes:"Modifica salvata.",noChange:"Non hai cambiato nulla.",noSlotDay:"Nessun orario libero quel giorno per {n} persone: prova un altro giorno.",bigParty:"Per più di {n} persone chiamaci al +39 0481 090740.",editErr:"Non salvata: {m}",editHint:"Puoi cambiare giorno, orario, persone e note fino al giorno della prenotazione."},
@@ -1509,12 +1556,14 @@ async function boot(){
     try{eq().onSnapshot(function(q){applyEvents(q,"live")},function(e){S.evErr=(e&&e.code)||"errore"})}catch(e){S.evErr="sub "+e.message}
     try{oq().onSnapshot(applyOverrides,function(){})}catch(e){}
     try{db.doc("settings/main").onSnapshot(applySettings,function(){})}catch(e){}
+    try{db.doc("settings/review").onSnapshot(rvApply,function(){})}catch(e){}
     /* polling as a backstop, in case live updates do not arrive in this view */
     window.reloadData=async function(){
       try{applyBookings(await bq().get(),"get")}catch(e){S.bkErr="get "+((e&&e.code)||e)}
       try{applyEvents(await eq().get(),"get")}catch(e){S.evErr="get "+((e&&e.code)||e)}
       try{applyOverrides(await oq().get())}catch(e){}
       try{applySettings(await db.doc("settings/main").get())}catch(e){}
+      try{rvApply(await db.doc("settings/review").get())}catch(e){}
     };
     reloadData();setInterval(reloadData,30000);
   });
@@ -1646,6 +1695,7 @@ function showProposal(c){
   el("b-carta").addEventListener("input",function(){syncMenu(this)});el("b-tast").addEventListener("input",function(){syncMenu(this)});
   box.append(h("label",{},[t("notes"),h("textarea",{id:"b-notes"})]));
   box.append(h("label",{class:"tick"},[h("input",{type:"checkbox",id:"b-mkt"}),h("span",{text:t("mkt")})]));
+  box.append(h("label",{class:"tick"},[h("input",{type:"checkbox",id:"b-fb"}),h("span",{text:t("fb")})]));
   var msg=h("p",{class:"small",id:"b-msg"});
   box.append(h("div",{class:"row"},[h("button",{class:"btn",type:"button",id:"b-go",text:t("book"),onclick:function(){book(c)}}),msg]));
   if(c.notes)el("b-notes").value=c.notes;
@@ -1665,7 +1715,7 @@ async function book(c){
   el("b-go").disabled=true;clearTimeout(S.idleT);
   try{
     var kids=el("b-kids")?Math.max(0,Math.min(c.party-1,+el("b-kids").value||0)):0;
-    var ref=await db.collection("bookings").add({date:c.date,time:c.time,party:c.party,kids:kids,name:name,phone:phone,email:email,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||"",menuCarta:+el("b-carta").value||0,menuTasting:+el("b-tast").value||0,discount:fresh.discount||0,notes:el("b-notes").value.trim(),lang:S.lang,status:"active",offer:fresh.offer||"",createdBy:S.me||"",insight:S.intent||"",createdAt:new Date().toISOString(),source:sample&&S.turns.length?"assistant":"form",marketing:!!(el("b-mkt")&&el("b-mkt").checked),utm:UTM,pending:svcOf(c.time)==="dinner"&&dinnerState(c.date)!=="confirmed"});
+    var ref=await db.collection("bookings").add({date:c.date,time:c.time,party:c.party,kids:kids,name:name,phone:phone,email:email,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||"",menuCarta:+el("b-carta").value||0,menuTasting:+el("b-tast").value||0,discount:fresh.discount||0,notes:el("b-notes").value.trim(),lang:S.lang,status:"active",offer:fresh.offer||"",createdBy:S.me||"",insight:S.intent||"",createdAt:new Date().toISOString(),source:sample&&S.turns.length?"assistant":"form",marketing:!!(el("b-mkt")&&el("b-mkt").checked),feedbackOk:!!(el("b-fb")&&el("b-fb").checked),utm:UTM,pending:svcOf(c.time)==="dinner"&&dinnerState(c.date)!=="confirmed"});
     S.lastBooked=ref.id;S.proposal=null;el("nudge").hidden=true;
     var bk={date:c.date,time:c.time,party:c.party,kids:kids,lang:S.lang,eventTitle:(fresh.events&&fresh.events[0]&&fresh.events[0].title)||""},pb=el("proposal");pb.textContent="";pb.hidden=false;
     pb.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:"✓ "+t("doneT")}),h("div",{class:"big",text:fmtDay(c.date,true)+" · "+c.time+" · "+partyTxt(bk)})]),
@@ -1949,10 +1999,10 @@ async function manualBook(ev){
   var g=guests(d,"dinner")+p,pend=svcOf(tm)==="dinner"&&dinnerState(d)!=="confirmed"&&g<S.settings.minGuests;
   el("mb-save").disabled=true;m.textContent="Salvo…";
   try{
-    var r=await db.collection("bookings").add({date:d,time:tm,party:p,kids:k,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,pending:pend,marketing:el("mb-mkt").checked||undefined});
+    var r=await db.collection("bookings").add({date:d,time:tm,party:p,kids:k,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,pending:pend,marketing:el("mb-mkt").checked||undefined,feedbackOk:el("mb-fb").checked||undefined});
     if(src==="walkin"&&d===today()&&r&&r.id)try{await db.doc("bookings/"+r.id).update({arrival:"in",arrivalAt:new Date().toISOString()})}catch(e){}
     m.textContent="✓ "+name+", "+fmtDay(d)+" alle "+tm+", "+p+" pers."+(k?" (di cui "+k+(k===1?" bambino":" bambini")+")":"")+" ("+SRC[src]+")"+(send?" · email inviata all'ospite":"");
-    ["mb-name","mb-phone","mb-email","mb-notes"].forEach(function(k){el(k).value=""});el("mb-mkt").checked=false;el("mb-party").value=2;el("mb-kids").value=0;
+    ["mb-name","mb-phone","mb-email","mb-notes"].forEach(function(k){el(k).value=""});el("mb-mkt").checked=false;el("mb-fb").checked=false;el("mb-party").value=2;el("mb-kids").value=0;
     S.selDay=d;S.plRef=d;
     if(src==="walkin"&&d===today())setTimeout(function(){setSp("today")},600);
   }catch(e){m.textContent="Non salvata: "+((e&&e.message)||e)}
@@ -2110,7 +2160,8 @@ function bkDetail(b,nm,inSheet){
       h("div",{class:"tags"},[h("span",{class:"pill s-idle num",text:b.party+(+b.party===1?" persona":" persone")+(kidsOf(b)?" · "+splitTxt(b,"it"):"")}),bkStatus(b,nm)])]),
     tags.length?h("div",{class:"tags"},tags):null,
     kv.childNodes.length?kv:null,
-    acts
+    acts,
+    rvLine(b)
   ]);
 }
 function openBk(b){S.tdOpen=b.id;var box=el("bk-body");box.textContent="";box.append(bkDetail(b,nowMin(),true));var d=el("bkdlg");if(!d.open)d.showModal()}
@@ -2200,10 +2251,112 @@ function renderToday(){
     if(kn.length)side.append(h("div",{class:"kn"},[h("h3",{text:"Da sapere"}),knowList()]));
     box.append(h("div",{class:"tdgrid"},[main,side]));
   }
+  box.append(rvBox());
   if(canc.length)box.append(h("details",{},[h("summary",{class:"small muted",style:"cursor:pointer",text:"Annullate oggi ("+canc.length+")"}),h("ul",{class:"small muted"},canc.map(function(b){return h("li",{text:b.time+" "+(b.name||"Ospite")+" ("+b.party+")"})}))]));
   /* keep an open sheet in step with fresh data */
   if(S.tdOpen&&el("bkdlg").open){var ob=S.bookings.filter(function(b){return b.id===S.tdOpen})[0];if(ob){var bb=el("bk-body");bb.textContent="";bb.append(bkDetail(ob,nm,true))}}
 }
+/* ---------- staff: Google review request after the visit (WhatsApp) ----------
+   Only guests who ticked «feedbackOk» on the form (or said yes on the phone), who are marked arrived, with a phone number,
+   within RV_DAYS of the visit, and only once (reviewAsk). Everyone is asked the same way, nobody is filtered by how happy they were:
+   Google forbids asking only happy guests and any reward in exchange; the Italian law of 2026 wants the review within 30 days. */
+var RV_DAYS=7,RV_PH="https://g.page/r/IL-CODICE-DI-DVOR/review";
+var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google? Ci aiuta tanto: {link}\nJack, Osteria Dvor",
+  en:"Hi {nome}, thank you for joining us {quando}! If you have a minute, would you leave us a few words on Google? It really helps: {link}\nJack, Osteria Dvor",
+  de:"Hallo {nome}, danke, dass Sie {quando} bei uns waren! Wenn Sie mögen, schreiben Sie uns ein paar Zeilen auf Google? Das hilft uns sehr: {link}\nJack, Osteria Dvor",
+  sl:"Pozdravljeni {nome}, hvala, da ste bili {quando} pri nas! Če želite, nam napišete nekaj besed na Googlu? Zelo nam pomaga: {link}\nJack, Osteria Dvor",
+  nl:"Hoi {nome}, bedankt dat je {quando} bij ons was! Als je zin hebt, laat je een paar woorden achter op Google? Dat helpt ons echt: {link}\nJack, Osteria Dvor"};
+var RV_WHEN={it:["oggi","ieri"],en:["today","yesterday"],de:["heute","gestern"],sl:["danes","včeraj"],nl:["vandaag","gisteren"]};
+S.review=S.review||{};
+/* mode «direct»: the WhatsApp bot (Meta Cloud API, number +39 392 388 3900) sends an approved template, so the text is the template's and cannot be changed here;
+   mode «chat»: wa.me opens WhatsApp on the staff device with the text ready (it leaves from that phone's own WhatsApp) */
+function rvCfg(){var r=S.review||{};return {link:r.link||"",mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
+function rvLang(b){return RV_MSG[b.lang]?b.lang:"it"}
+function rvWhen(b){var L=rvLang(b),n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n<=0)return RV_WHEN[L][0];if(n===1)return RV_WHEN[L][1];
+  var w=parseD(b.date).toLocaleDateString(LOC[L]||"it-IT",{weekday:"long"});return ({it:"",en:"on ",de:"am ",sl:"v ",nl:"op "})[L]+w}
+function rvWhenIt(b){var n=Math.round((parseD(today())-parseD(b.date))/864e5);return n<=0?"Oggi":n===1?"Ieri":fmtDay(b.date)}
+function rvFirst(b){var n=String(b.name||"").trim().split(/\s+/)[0]||"";return n?n.charAt(0).toUpperCase()+n.slice(1):""}
+function rvText(b,fixed){var c=rvCfg(),L=rvLang(b),tpl=(!fixed&&((L==="it"&&c.msg_it)||(L==="en"&&c.msg_en)))||RV_MSG[L];
+  return tpl.replace(/\{nome\}/g,rvFirst(b)).replace(/ ,/g,",").replace(/\{quando\}/g,rvWhen(b)).replace(/\{link\}/g,c.link||RV_PH).replace(/  +/g," ")}
+/* +39 for Italian mobiles written without prefix; 00 → international */
+function rvPhone(p){var s=String(p||"").replace(/[^\d+]/g,"");if(!s)return"";if(s.charAt(0)==="+")s=s.slice(1);else if(s.slice(0,2)==="00")s=s.slice(2);else if(/^3\d{8,9}$/.test(s))s="39"+s;return /^\d{8,15}$/.test(s)?s:""}
+function rvState(b){
+  if(b.status==="cancelled"||b.arrival!=="in")return "no";
+  if(b.reviewAsk&&b.reviewAsk.at)return "done";
+  if(!b.feedbackOk)return "noconsent";
+  if(!rvPhone(b.phone))return "nophone";
+  var n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n>RV_DAYS)return "old";
+  return "ok";
+}
+function rvAgo(iso){var t=Date.parse(iso||"");if(isNaN(t))return"";var d=new Date(t);return fmtDay(ymd(d))+" alle "+hm(d.getHours()*60+d.getMinutes())}
+function rvBtn(b,cls){return h("button",{class:(cls||"btn small")+" rv-go",type:"button",text:"⭐ Chiedi recensione",onclick:function(){openRv(b)}})}
+/* the line in the booking detail (side panel and phone sheet) */
+function rvLine(b){var s=rvState(b);if(s==="no")return null;
+  if(s==="done")return h("div",{class:"rv-line done"},[h("span",{text:"⭐ Recensione chiesta "+rvAgo(b.reviewAsk.at)+(b.reviewAsk.via==="direct"?" dal WhatsApp di Dvor":" su WhatsApp dal telefono")})]);
+  if(s==="ok")return h("div",{class:"rv-line"},[h("span",{text:"Ha detto sì a un messaggio dopo la visita."}),rvBtn(b,"bigb wa")]);
+  return h("div",{class:"rv-line off"},[h("span",{text:s==="noconsent"?"Recensione: non ha dato il consenso a essere ricontattato.":s==="nophone"?"Recensione: manca il numero di telefono.":"Recensione: sono passati più di "+RV_DAYS+" giorni dalla visita."})]);
+}
+/* the list on «Oggi»: arrived in the last RV_DAYS days, consent given, not asked yet */
+function rvBox(){
+  var from=addDays(today(),-RV_DAYS),seen=S.bookings.filter(function(b){return b.date>=from&&b.date<=today()&&b.arrival==="in"&&b.status!=="cancelled"});
+  var todo=seen.filter(function(b){return rvState(b)==="ok"}).sort(function(a,b){return (b.date+b.time).localeCompare(a.date+a.time)});
+  var done=seen.filter(function(b){return rvState(b)==="done"}),skip=seen.filter(function(b){var s=rvState(b);return s==="noconsent"||s==="nophone"});
+  var box=h("section",{class:"rvbox card",id:"rv-box"},[
+    h("div",{class:"rv-hd"},[h("h3",{text:"⭐ Recensioni da chiedere"}),h("span",{class:"pill "+(todo.length?"s-confirmed":"s-idle"),text:String(todo.length)})]),
+    h("p",{class:"small muted",text:"Ospiti arrivati negli ultimi "+RV_DAYS+" giorni che hanno detto sì a un messaggio dopo la visita. Un messaggio a testa, a tutti, senza sconti o regali in cambio."})]);
+  if(!rvCfg().link)box.append(h("p",{class:"small rv-warn",text:"Manca il link di Dvor su Google: lo aggiungi da ⚙ → Recensioni Google. Fino ad allora il messaggio ha un segnaposto."}));
+  if(!todo.length)box.append(h("p",{class:"muted",text:"Nessuno da contattare adesso."}));
+  else box.append(h("div",{class:"rv-list"},todo.map(function(b){
+    return h("div",{class:"rv-row"},[h("div",{class:"rv-who"},[h("b",{text:b.name||"Ospite"}),h("span",{class:"small muted",text:rvWhenIt(b)+" "+b.time+" · "+b.party+(+b.party===1?" persona":" persone")}),h("span",{class:"small muted num",text:b.phone||""})]),rvBtn(b,"btn small")])})));
+  var foot=[done.length?done.length+(done.length===1?" già contattato":" già contattati"):"",skip.length?skip.length+" senza consenso o senza numero (niente messaggio)":""].filter(Boolean).join(" · ");
+  if(foot)box.append(h("p",{class:"small muted",text:foot}));
+  return box;
+}
+/* the message sheet: text ready, editable, then WhatsApp */
+function openRv(b){
+  var d=el("rvdlg"),c=rvCfg(),num=rvPhone(b.phone);S.rvB=b;
+  el("rv-to").textContent=(b.name||"Ospite")+" · "+(b.phone||"")+" · "+fmtDay(b.date)+" "+b.time;
+  var dir=c.mode==="direct";
+  el("rv-txt").value=rvText(b,dir);el("rv-txt").readOnly=dir;el("rv-msg").textContent="";
+  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambiano solo nome e giorno.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
+  el("rv-send").textContent=dir?"Invia dal WhatsApp di Dvor":"Apri in WhatsApp";
+  el("rv-alt").hidden=!dir;
+  el("rv-send").disabled=el("rv-alt").disabled=!num;el("rv-ph").hidden=!!c.link;
+  if(el("bkdlg").open)el("bkdlg").close();
+  if(!d.open)d.showModal();
+}
+async function rvChat(b,txt,num){window.open("https://wa.me/"+num+"?text="+encodeURIComponent(txt),"_blank","noopener");await rvMark(b,"chat");el("rvdlg").close();renderToday()}
+async function rvMark(b,via){
+  var v={at:new Date().toISOString(),via:via,by:(window.DVOR_MY_NAME||"")};b.reviewAsk=v;
+  try{await db.doc("bookings/"+b.id).update({reviewAsk:v})}catch(e){el("rv-msg").textContent="Non salvato: "+((e&&e.message)||e)}
+}
+function rvInit(){
+  var d=el("rvdlg");if(!d)return;
+  el("rv-close").addEventListener("click",function(){d.close()});
+  d.addEventListener("click",function(e){if(e.target===this)this.close()});
+  el("rv-send").addEventListener("click",async function(){
+    var b=S.rvB,txt=el("rv-txt").value.trim(),num=rvPhone(b&&b.phone),c=rvCfg(),btn=this;if(!b||!num||!txt)return;
+    if(c.mode==="direct"){btn.disabled=true;btn.textContent="Invio…";
+      try{if(!window.DVOR_WA_SEND)throw {message:"collegamento con il bot WhatsApp non ancora attivo"};
+        await DVOR_WA_SEND({id:b.id,to:num,template:c.tpl,lang:rvLang(b),vars:[rvFirst(b),rvWhen(b)]});
+        await rvMark(b,"direct");el("rv-msg").textContent="✓ Inviato dal WhatsApp di Dvor.";setTimeout(function(){d.close();renderToday()},1200)}
+      catch(e){btn.disabled=false;btn.textContent="Invia dal WhatsApp di Dvor";el("rv-msg").textContent="Non inviato: "+((e&&e.message)||e)+(e&&e.code==="stop"?"":" Puoi usare «Apri WhatsApp sul telefono».")}
+      return}
+    rvChat(b,txt,num);
+  });
+  el("rv-alt").addEventListener("click",function(){var b=S.rvB,num=rvPhone(b&&b.phone);if(b&&num)rvChat(b,el("rv-txt").value.trim(),num)});
+  /* settings card */
+  el("rv-save").addEventListener("click",async function(){
+    var m=el("rv-smsg"),link=el("rv-link").value.trim();
+    if(link&&!/^https:\/\/\S+$/.test(link)){m.textContent="Il link deve iniziare con https://";return}
+    var v={link:link,mode:el("rv-mode").value==="chat"?"chat":"direct",tpl:(el("rv-tpl").value.trim()||"recensione_dvor").replace(/[^a-z0-9_]/g,"").slice(0,60),msg_it:el("rv-msg-it").value.trim(),msg_en:el("rv-msg-en").value.trim()};
+    try{await db.doc("settings/review").set(v);S.review=v;m.textContent="Salvato.";renderToday()}catch(e){m.textContent="Non salvato: "+((e&&e.message)||"errore")}
+  });
+  el("rv-test").addEventListener("click",function(){var c=rvCfg();window.open(el("rv-link").value.trim()||c.link||"https://www.google.com/maps/search/Osteria+Dvor+San+Floriano+del+Collio","_blank","noopener")});
+}
+function rvFill(){var c=rvCfg();if(!el("rv-link"))return;el("rv-link").value=c.link;el("rv-mode").value=c.mode;el("rv-tpl").value=c.tpl;el("rv-msg-it").value=c.msg_it;el("rv-msg-en").value=c.msg_en;
+  el("rv-msg-it").placeholder=RV_MSG.it;el("rv-msg-en").placeholder=RV_MSG.en}
+function rvApply(d){S.review=d&&d.exists?(d.data()||{}):{};rvFill();if(S.view==="staff")renderToday()}
 /* ---------- staff: the week at a glance, under today's service ---------- */
 /* bookings are loaded from last week's Monday, so the chart can go back one week and compare with it */
 function wkDay(d){var l=dayBookings(d),lu=l.filter(function(b){return svcOf(b.time)==="lunch"}),di=l.filter(function(b){return svcOf(b.time)==="dinner"});
@@ -2364,6 +2517,7 @@ el("bot-toggle").addEventListener("click",async function(){
   catch(e){m.textContent="Non salvato: "+((e&&e.message)||"errore")}
   botUI();
 });
+rvInit();
 el("s-save").addEventListener("click",async function(){
   if(!db)return;var m=el("s-msg");
   var v={discountPct:Math.max(0,Math.min(50,+el("s-disc").value||0)),minGuests:Math.max(1,+el("s-min").value||10),extendIfAtLeast:Math.max(1,+el("s-ext").value||7),hideIfAtMost:Math.max(0,+el("s-hide").value||0),seats:Math.max(1,+el("s-seats").value||74),offer:el("s-offer").value.trim(),seats:Math.max(1,+el("s-seats").value||74),weekdayPct:Math.max(1,+el("s-wdpct").value||50),weekendPct:Math.max(1,+el("s-wepct").value||100),overflowPct:Math.max(0,+el("s-ovpct").value||0),showFullFrom:Math.max(0,Math.min(100,+el("s-fullfrom").value||0)),reminderHours:Math.max(0,Math.min(48,+el("s-remh").value||0)),botOff:!!S.settings.botOff};
