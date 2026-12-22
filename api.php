@@ -1106,12 +1106,17 @@ switch ($op) {
     if (($b['arrival'] ?? '') !== 'in' || empty($b['feedbackOk'])) fail('not_granted', 'Ospite non arrivato o senza consenso', 403);
     if (!empty($b['reviewAsk']['at'])) fail('already', 'Richiesta già inviata', 409);
     if ((strtotime((string)($b['date'] ?? '')) ?: 0) < strtotime('-30 days')) fail('too_late', 'Sono passati più di 30 giorni dalla visita', 403);
-    $to = preg_replace('/\D/', '', (string)($in['to'] ?? ''));
+    if (($b['status'] ?? '') === 'cancelled') fail('not_granted', 'Prenotazione annullata', 403);
+    /* the number is always the booking's own (never one sent by the page): +39 for Italian mobiles written without prefix, 00 → international */
+    $to = preg_replace('/[^\d+]/', '', (string)($b['phone'] ?? ''));
+    if (str_starts_with($to, '+')) $to = substr($to, 1); elseif (str_starts_with($to, '00')) $to = substr($to, 2); elseif (preg_match('/^3\d{8,9}$/', $to)) $to = '39' . $to;
+    $to = preg_replace('/\D/', '', $to);
     $tpl = preg_replace('/[^a-z0-9_]/', '', (string)($in['template'] ?? 'recensione_dvor'));
     $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 1); // recensione_dvor: {{1}} = first name only
-    if (strlen($to) < 8) fail('bad_request', 'Numero non valido');
+    if (strlen($to) < 8 || strlen($to) > 15) fail('bad_request', 'Numero non valido');
     /* bot command POST /api/messages (project 23_whatsapp_business). The id «review-<booking id>» must never change:
-       the bot blocks double sends on it, so a retry with the same id is safe (duplicate true). It refuses STOP and «no» to news by itself. */
+       the bot blocks double sends on it, so a retry with the same id is safe (duplicate true). The bot refuses only STOP (opted_out):
+       the review consent (feedbackOk, arrived, within 30 days, not asked yet) is checked here, above, before every send. */
     $ch = curl_init(rtrim($url, '/') . '/api/messages');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
       CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Api-Key: ' . $key],
@@ -1125,6 +1130,8 @@ switch ($op) {
       if ($err === 'whatsapp_unknown') fail($err, 'esito incerto: riprova più tardi con lo stesso pulsante, il bot non manda due volte', 502);
       fail('wa_failed', 'il bot WhatsApp non ha inviato' . ($why !== '' ? ': ' . $why : ' (' . $err . ')'), 502);
     }
+    /* sent: mark it here too, so the guest leaves the list even if the page loses the answer */
+    tx(function () use ($id, $me) { $cur = getDoc('bookings', $id, true); if ($cur !== null && empty($cur['reviewAsk']['at'])) { $cur['reviewAsk'] = ['at' => gmdate('Y-m-d\TH:i:s.v\Z'), 'via' => 'direct', 'by' => (string)($me['name'] ?? $me['username'] ?? '')]; putDoc('bookings', $id, $cur); } });
     out(['ok' => true, 'messageId' => (string)($j['messageId'] ?? ''), 'duplicate' => !empty($j['duplicate']), 'language' => (string)($j['language'] ?? '')]);
   }
   case 'resend': {
