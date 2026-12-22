@@ -869,7 +869,7 @@ switch ($op) {
   case 'info':
     $key = !empty($C['anthropic_api_key']);
     $res = ['ai' => $key && empty(settingsMain()['botOff']), 'aiKey' => $key, 'staff' => $staff];
-    if ($staff) { $res['me'] = staffPublic($me); $res['token'] = staffToken($me); } // renewed at every visit: in daily use the session never runs out
+    if ($staff) { $res['me'] = staffPublic($me); $res['token'] = staffToken($me); $res['waBot'] = !empty($C['wa_bot_url']) && !empty($C['wa_bot_key']); } // renewed at every visit: in daily use the session never runs out
     out($res);
 
   case 'login': {

@@ -2287,7 +2287,9 @@ var RV_WHEN={it:["oggi","ieri"],en:["today","yesterday"],de:["heute","gestern"],
 S.review=S.review||{};
 /* mode «direct»: the WhatsApp bot (Meta Cloud API, number +39 392 388 3900) sends an approved template, so the text is the template's and cannot be changed here;
    mode «chat»: wa.me opens WhatsApp on the staff device with the text ready (it leaves from that phone's own WhatsApp) */
-function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,ta:r.ta===""?"":(r.ta||RV_TA),mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
+/* the bot is used only once config.php has wa_bot_url and wa_bot_key (info.waBot); until then the sheet opens WhatsApp on the phone */
+if(window.DVOR_INFO)DVOR_INFO.then(function(i){S.waBot=!!(i&&i.waBot);window.DVOR_MY_NAME=(i&&i.me&&(i.me.name||i.me.username))||"";if(S.view==="staff")renderToday()});
+function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,bot:!!S.waBot,ta:r.ta===""?"":(r.ta||RV_TA),mode:r.mode==="chat"||!S.waBot?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
 function rvLang(b){return RV_MSG[b.lang]?b.lang:"it"}
 function rvWhen(b){var L=rvLang(b),n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n<=0)return RV_WHEN[L][0];if(n===1)return RV_WHEN[L][1];
   var w=parseD(b.date).toLocaleDateString(LOC[L]||"it-IT",{weekday:"long"});return ({it:"",en:"on ",de:"am ",sl:"v ",nl:"op "})[L]+w}
@@ -2368,7 +2370,7 @@ function openRv(b){
   var dir=c.mode==="direct";
   el("rv-txt").value=rvText(b,dir);el("rv-txt").readOnly=dir;el("rv-msg").textContent="";
   var bt=el("rv-btns");bt.textContent="";bt.hidden=!dir;if(dir)rvButtons(b).forEach(function(x){bt.append(x[1]?h("a",{href:x[1],target:"_blank",rel:"noopener",text:x[0]}):h("span",{text:x[0]}))});
-  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambia solo il nome. Sotto ci sono i pulsanti per Google e Tripadvisor.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
+  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambia solo il nome. Sotto ci sono i pulsanti per Google e Tripadvisor.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono."+(c.bot?"":" L'invio dal numero di Dvor arriva quando il bot WhatsApp sarà collegato.");
   el("rv-send").textContent=dir?"Invia dal WhatsApp di Dvor":"Apri in WhatsApp";
   el("rv-alt").hidden=!dir;
   el("rv-send").disabled=el("rv-alt").disabled=!num;el("rv-ph").hidden=!!c.link;
@@ -2406,7 +2408,7 @@ function rvInit(){
   });
   el("rv-test").addEventListener("click",function(){var c=rvCfg();window.open(el("rv-link").value.trim()||c.link||"https://www.google.com/maps/search/Osteria+Dvor+San+Floriano+del+Collio","_blank","noopener")});
 }
-function rvFill(){var c=rvCfg();if(!el("rv-link"))return;el("rv-link").value=c.link;el("rv-ta").value=c.ta;el("rv-mode").value=c.mode;el("rv-tpl").value=c.tpl;el("rv-msg-it").value=c.msg_it;el("rv-msg-en").value=c.msg_en;
+function rvFill(){var c=rvCfg();if(!el("rv-link"))return;el("rv-link").value=c.link;el("rv-ta").value=c.ta;el("rv-mode").value=(S.review||{}).mode==="chat"?"chat":"direct";el("rv-tpl").value=c.tpl;el("rv-msg-it").value=c.msg_it;el("rv-msg-en").value=c.msg_en;
   var tail="\nGoogle: {link}\nTripadvisor: {ta}\n"+RV_SIGN;el("rv-msg-it").placeholder=RV_MSG.it+tail;el("rv-msg-en").placeholder=RV_MSG.en+tail}
 function rvApply(d){S.review=d&&d.exists?(d.data()||{}):{};rvFill();if(S.view==="staff")renderToday()}
 /* ---------- staff: the week at a glance, under today's service ---------- */
