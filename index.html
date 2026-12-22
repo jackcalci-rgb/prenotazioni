@@ -2274,8 +2274,9 @@ function renderToday(){
    Only guests who ticked «feedbackOk» on the form (or said yes on the phone), who are marked arrived, with a phone number,
    within RV_DAYS of the visit, and only once (reviewAsk). Everyone is asked the same way, nobody is filtered by how happy they were:
    Google forbids asking only happy guests and any reward in exchange; the Italian law of 2026 wants the review within 30 days. */
-/* Dvor's «write a review» page (Place ID of DVOR Osteria Enoteca, Via Castello 5, from the map on osteriadvor.com); the staff can change it in ⚙ */
-var RV_DAYS=25,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo",
+/* Dvor's «write a review» page on Google Maps (opens the review box in the Maps app, already signed in; tried by Jack 22 Dec); the staff can change it in ⚙ */
+var RV_DAYS=25,RV_PH="https://www.google.com/maps/place//data=!4m3!3m2!1s0x477baa8c29a5ae9b:0xa7e1155b86fd4b8!12e1",
+  RV_OLD=/search\.google\.com\/local\/writereview/, /* the first link asked guests to sign in: a saved copy of it falls back to RV_PH */
   RV_TA="https://www.tripadvisor.it/Restaurant_Review-g580221-d33103625-Reviews-Osteria_Enoteca_Dvor-San_Floriano_del_Collio_Province_of_Gorizia_Friuli_Venezia_.html";
 /* body of the message; in «chat» mode the links follow as lines, in «direct» mode they are the template's two buttons (Google first, Tripadvisor second) */
 var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google o su Tripadvisor? Ci aiuta tanto.",
@@ -2290,7 +2291,7 @@ S.review=S.review||{};
    mode «chat»: wa.me opens WhatsApp on the staff device with the text ready (it leaves from that phone's own WhatsApp) */
 /* the bot is used only once config.php has wa_bot_url and wa_bot_key (info.waBot); until then the sheet opens WhatsApp on the phone */
 if(window.DVOR_INFO)DVOR_INFO.then(function(i){S.waBot=!!(i&&i.waBot);window.DVOR_MY_NAME=(i&&i.me&&(i.me.name||i.me.username))||"";if(S.view==="staff")renderToday()});
-function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,bot:!!S.waBot,ta:r.ta===""?"":(r.ta||RV_TA),mode:r.mode==="chat"||!S.waBot?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
+function rvCfg(){var r=S.review||{};return {link:(r.link&&!RV_OLD.test(r.link))?r.link:RV_PH,bot:!!S.waBot,ta:r.ta===""?"":(r.ta||RV_TA),mode:r.mode==="chat"||!S.waBot?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
 function rvLang(b){return RV_MSG[b.lang]?b.lang:"it"}
 function rvWhen(b){var L=rvLang(b),n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n<=0)return RV_WHEN[L][0];if(n===1)return RV_WHEN[L][1];
   var w=parseD(b.date).toLocaleDateString(LOC[L]||"it-IT",{weekday:"long"});return ({it:"",en:"on ",de:"am ",sl:"v ",nl:"op "})[L]+w}
