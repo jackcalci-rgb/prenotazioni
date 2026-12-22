@@ -1108,7 +1108,7 @@ switch ($op) {
     if ((strtotime((string)($b['date'] ?? '')) ?: 0) < strtotime('-30 days')) fail('too_late', 'Sono passati più di 30 giorni dalla visita', 403);
     $to = preg_replace('/\D/', '', (string)($in['to'] ?? ''));
     $tpl = preg_replace('/[^a-z0-9_]/', '', (string)($in['template'] ?? 'recensione_dvor'));
-    $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 5);
+    $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 1); // recensione_dvor: {{1}} = first name only
     if (strlen($to) < 8) fail('bad_request', 'Numero non valido');
     /* bot command POST /api/messages (project 23_whatsapp_business). The id «review-<booking id>» must never change:
        the bot blocks double sends on it, so a retry with the same id is safe (duplicate true). It refuses STOP and «no» to news by itself. */

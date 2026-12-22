@@ -2296,6 +2296,7 @@ function rvFirst(b){var n=String(b.name||"").trim().split(/\s+/)[0]||"";return n
 function rvText(b,fixed){var c=rvCfg(),L=rvLang(b),own=!fixed&&((L==="it"&&c.msg_it)||(L==="en"&&c.msg_en));
   var tpl=own||(RV_MSG[L]+(fixed?"":"\nGoogle: {link}"+(c.ta?"\nTripadvisor: {ta}":""))+"\n"+RV_SIGN);
   if(!c.ta)tpl=tpl.replace(/ (o su|or|oder|ali|of) Tripadvisor(ju)?/,"");
+  if(fixed)tpl=tpl.replace(/ \{quando\}/g,""); /* the Meta template has one variable only, {{1}} = first name */
   return tpl.replace(/\{nome\}/g,rvFirst(b)).replace(/ ,/g,",").replace(/\{quando\}/g,rvWhen(b)).replace(/\{link\}/g,c.link).replace(/\{ta\}/g,c.ta).replace(/  +/g," ")}
 /* the template's buttons, shown under the text in «direct» mode */
 function rvButtons(b){var c=rvCfg(),L=rvLang(b),t=RV_BTN[L];return [["↗ "+t[0],c.link],c.ta?["↗ "+t[1],c.ta]:null,["⊘ "+t[2],""]].filter(Boolean)}
@@ -2367,7 +2368,7 @@ function openRv(b){
   var dir=c.mode==="direct";
   el("rv-txt").value=rvText(b,dir);el("rv-txt").readOnly=dir;el("rv-msg").textContent="";
   var bt=el("rv-btns");bt.textContent="";bt.hidden=!dir;if(dir)rvButtons(b).forEach(function(x){bt.append(x[1]?h("a",{href:x[1],target:"_blank",rel:"noopener",text:x[0]}):h("span",{text:x[0]}))});
-  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambiano solo nome e giorno. Sotto ci sono i pulsanti per Google e Tripadvisor.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
+  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambia solo il nome. Sotto ci sono i pulsanti per Google e Tripadvisor.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
   el("rv-send").textContent=dir?"Invia dal WhatsApp di Dvor":"Apri in WhatsApp";
   el("rv-alt").hidden=!dir;
   el("rv-send").disabled=el("rv-alt").disabled=!num;el("rv-ph").hidden=!!c.link;
@@ -2387,7 +2388,7 @@ function rvInit(){
     var b=S.rvB,txt=el("rv-txt").value.trim(),num=rvPhone(b&&b.phone),c=rvCfg(),btn=this;if(!b||!num||!txt)return;
     if(c.mode==="direct"){btn.disabled=true;btn.textContent="Invio…";
       try{if(!window.DVOR_WA_SEND)throw {message:"collegamento con il bot WhatsApp non ancora attivo"};
-        await DVOR_WA_SEND({id:b.id,to:num,template:c.tpl,lang:rvLang(b),vars:[rvFirst(b),rvWhen(b)]});
+        await DVOR_WA_SEND({id:b.id,to:num,template:c.tpl,lang:rvLang(b),vars:[rvFirst(b)]});
         await rvMark(b,"direct");el("rv-msg").textContent="✓ Inviato dal WhatsApp di Dvor.";setTimeout(function(){d.close();renderToday()},1200)}
       catch(e){var no=e&&(e.code==="opted_out"||e.code==="no_marketing_consent");
         btn.textContent="Invia dal WhatsApp di Dvor";el("rv-msg").textContent="Non inviato: "+((e&&e.message)||e)+(no||(e&&e.code==="whatsapp_unknown")?"":" Puoi usare «Apri WhatsApp sul telefono».");
