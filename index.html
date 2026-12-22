@@ -410,6 +410,9 @@ html.staff body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 #rv-txt{min-height:8.5rem;font:inherit;line-height:1.45}
 #rv-txt[readonly]{background:var(--alt);color:var(--ink)}
 .rv-bubble{font-size:.8rem;color:var(--muted)}
+.rv-wabtns{display:flex;flex-direction:column;gap:1px;margin-top:-.4rem;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.rv-wabtns a,.rv-wabtns span{display:block;text-align:center;padding:.55rem;background:var(--card);color:#1F7A4D;font-size:.92rem;text-decoration:none;border-top:1px solid var(--line)}
+.rv-wabtns>:first-child{border-top:0}
 .rv-acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 @media (max-width:899px){#rvdlg{margin:auto 0 0;max-width:none;width:100%;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}}
 @media (max-width:899px){
@@ -789,11 +792,12 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
         <p class="small muted">Dopo la visita, a chi ha spuntato «Potete scrivermi dopo la visita», lo staff manda un solo messaggio WhatsApp con il link per scrivere la recensione. Si chiede a tutti allo stesso modo, una recensione sincera, mai solo ai più contenti e mai con sconti, caffè o regali in cambio (regole di Google e legge italiana: entro 30 giorni dalla visita).</p>
         <label>Link per scrivere la recensione<input id="rv-link" type="url" placeholder="https://g.page/r/…/review"></label>
         <p class="small muted">Lo trovi nel Profilo dell'attività su Google → «Chiedi recensioni» → copia il link.</p>
+        <label>Link della scheda Tripadvisor (secondo pulsante; vuoto = solo Google)<input id="rv-ta" type="url" placeholder="https://www.tripadvisor.it/Restaurant_Review-…"></label>
         <div class="row">
           <label>Come parte il messaggio<select id="rv-mode"><option value="direct">Dal numero WhatsApp di Dvor, tramite il bot (modello Meta)</option><option value="chat">Apre WhatsApp sul telefono dello staff</option></select></label>
           <label>Nome del modello approvato su Meta<input id="rv-tpl" placeholder="recensione_dvor"></label>
         </div>
-        <label>Testo in italiano, solo per «Apre WhatsApp» (vuoto = quello proposto). {nome}, {quando} e {link} si riempiono da soli<textarea id="rv-msg-it" rows="3"></textarea></label>
+        <label>Testo in italiano, solo per «Apre WhatsApp» (vuoto = quello proposto). {nome}, {quando}, {link} (Google) e {ta} (Tripadvisor) si riempiono da soli<textarea id="rv-msg-it" rows="3"></textarea></label>
         <label>Testo in inglese<textarea id="rv-msg-en" rows="3"></textarea></label>
         <div class="row" style="align-items:center"><button class="btn" type="button" id="rv-save">Salva</button><button class="btn ghost" type="button" id="rv-test">Prova il link</button><span class="small muted" id="rv-smsg" aria-live="polite"></span></div>
       </div>
@@ -889,6 +893,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
     <h2 id="rv-title">⭐ Chiedi una recensione</h2>
     <p class="small muted" id="rv-to"></p>
     <label>Messaggio<textarea id="rv-txt"></textarea></label>
+    <div class="rv-wabtns" id="rv-btns" hidden></div>
     <p class="small muted rv-bubble" id="rv-from"></p>
     <p class="small rv-warn" id="rv-ph" hidden>Manca ancora il link di Dvor su Google: nel messaggio c'è un segnaposto. Lo aggiungi da ⚙ → Recensioni Google.</p>
     <div class="rv-acts"><button class="btn wa" type="button" id="rv-send">Invia</button><button class="btn ghost" type="button" id="rv-alt" hidden>Apri WhatsApp sul telefono</button><button class="btn ghost" type="button" id="rv-close">Chiudi</button></div>
@@ -2269,24 +2274,31 @@ function renderToday(){
    within RV_DAYS of the visit, and only once (reviewAsk). Everyone is asked the same way, nobody is filtered by how happy they were:
    Google forbids asking only happy guests and any reward in exchange; the Italian law of 2026 wants the review within 30 days. */
 /* Dvor's «write a review» page (Place ID of DVOR Osteria Enoteca, Via Castello 5, from the map on osteriadvor.com); the staff can change it in ⚙ */
-var RV_DAYS=7,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo";
-var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google? Ci aiuta tanto: {link}\nJack, Osteria Dvor",
-  en:"Hi {nome}, thank you for joining us {quando}! If you have a minute, would you leave us a few words on Google? It really helps: {link}\nJack, Osteria Dvor",
-  de:"Hallo {nome}, danke, dass Sie {quando} bei uns waren! Wenn Sie mögen, schreiben Sie uns ein paar Zeilen auf Google? Das hilft uns sehr: {link}\nJack, Osteria Dvor",
-  sl:"Pozdravljeni {nome}, hvala, da ste bili {quando} pri nas! Če želite, nam napišete nekaj besed na Googlu? Zelo nam pomaga: {link}\nJack, Osteria Dvor",
-  nl:"Hoi {nome}, bedankt dat je {quando} bij ons was! Als je zin hebt, laat je een paar woorden achter op Google? Dat helpt ons echt: {link}\nJack, Osteria Dvor"};
+var RV_DAYS=7,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo",
+  RV_TA="https://www.tripadvisor.it/Restaurant_Review-g580221-d33103625-Reviews-Osteria_Enoteca_Dvor-San_Floriano_del_Collio_Province_of_Gorizia_Friuli_Venezia_.html";
+/* body of the message; in «chat» mode the links follow as lines, in «direct» mode they are the template's two buttons (Google first, Tripadvisor second) */
+var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google o su Tripadvisor? Ci aiuta tanto.",
+  en:"Hi {nome}, thank you for joining us {quando}! If you have a minute, would you leave us a few words on Google or Tripadvisor? It really helps.",
+  de:"Hallo {nome}, danke, dass Sie {quando} bei uns waren! Wenn Sie mögen, schreiben Sie uns ein paar Zeilen auf Google oder Tripadvisor? Das hilft uns sehr.",
+  sl:"Pozdravljeni {nome}, hvala, da ste bili {quando} pri nas! Če želite, nam napišete nekaj besed na Googlu ali Tripadvisorju? Zelo nam pomaga.",
+  nl:"Hoi {nome}, bedankt dat je {quando} bij ons was! Als je zin hebt, laat je een paar woorden achter op Google of Tripadvisor? Dat helpt ons echt."};
+var RV_SIGN="Jack, Osteria Dvor",RV_BTN={it:["Recensione su Google","Recensione su Tripadvisor","Non scrivermi più"],en:["Review on Google","Review on Tripadvisor","Stop messages"],de:["Bewertung auf Google","Bewertung auf Tripadvisor","Keine Nachrichten mehr"],sl:["Mnenje na Googlu","Mnenje na Tripadvisorju","Ne pišite mi več"],nl:["Review op Google","Review op Tripadvisor","Geen berichten meer"]};
 var RV_WHEN={it:["oggi","ieri"],en:["today","yesterday"],de:["heute","gestern"],sl:["danes","včeraj"],nl:["vandaag","gisteren"]};
 S.review=S.review||{};
 /* mode «direct»: the WhatsApp bot (Meta Cloud API, number +39 392 388 3900) sends an approved template, so the text is the template's and cannot be changed here;
    mode «chat»: wa.me opens WhatsApp on the staff device with the text ready (it leaves from that phone's own WhatsApp) */
-function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
+function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,ta:r.ta===""?"":(r.ta||RV_TA),mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
 function rvLang(b){return RV_MSG[b.lang]?b.lang:"it"}
 function rvWhen(b){var L=rvLang(b),n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n<=0)return RV_WHEN[L][0];if(n===1)return RV_WHEN[L][1];
   var w=parseD(b.date).toLocaleDateString(LOC[L]||"it-IT",{weekday:"long"});return ({it:"",en:"on ",de:"am ",sl:"v ",nl:"op "})[L]+w}
 function rvWhenIt(b){var n=Math.round((parseD(today())-parseD(b.date))/864e5);return n<=0?"Oggi":n===1?"Ieri":fmtDay(b.date)}
 function rvFirst(b){var n=String(b.name||"").trim().split(/\s+/)[0]||"";return n?n.charAt(0).toUpperCase()+n.slice(1):""}
-function rvText(b,fixed){var c=rvCfg(),L=rvLang(b),tpl=(!fixed&&((L==="it"&&c.msg_it)||(L==="en"&&c.msg_en)))||RV_MSG[L];
-  return tpl.replace(/\{nome\}/g,rvFirst(b)).replace(/ ,/g,",").replace(/\{quando\}/g,rvWhen(b)).replace(/\{link\}/g,c.link||RV_PH).replace(/  +/g," ")}
+function rvText(b,fixed){var c=rvCfg(),L=rvLang(b),own=!fixed&&((L==="it"&&c.msg_it)||(L==="en"&&c.msg_en));
+  var tpl=own||(RV_MSG[L]+(fixed?"":"\nGoogle: {link}"+(c.ta?"\nTripadvisor: {ta}":""))+"\n"+RV_SIGN);
+  if(!c.ta)tpl=tpl.replace(/ (o su|or|oder|ali|of) Tripadvisor(ju)?/,"");
+  return tpl.replace(/\{nome\}/g,rvFirst(b)).replace(/ ,/g,",").replace(/\{quando\}/g,rvWhen(b)).replace(/\{link\}/g,c.link).replace(/\{ta\}/g,c.ta).replace(/  +/g," ")}
+/* the template's buttons, shown under the text in «direct» mode */
+function rvButtons(b){var c=rvCfg(),L=rvLang(b),t=RV_BTN[L];return [["↗ "+t[0],c.link],c.ta?["↗ "+t[1],c.ta]:null,["⊘ "+t[2],""]].filter(Boolean)}
 /* +39 for Italian mobiles written without prefix; 00 → international */
 function rvPhone(p){var s=String(p||"").replace(/[^\d+]/g,"");if(!s)return"";if(s.charAt(0)==="+")s=s.slice(1);else if(s.slice(0,2)==="00")s=s.slice(2);else if(/^3\d{8,9}$/.test(s))s="39"+s;return /^\d{8,15}$/.test(s)?s:""}
 function rvState(b){
@@ -2354,7 +2366,8 @@ function openRv(b){
   el("rv-to").textContent=(b.name||"Ospite")+" · "+(b.phone||"")+" · "+fmtDay(b.date)+" "+b.time;
   var dir=c.mode==="direct";
   el("rv-txt").value=rvText(b,dir);el("rv-txt").readOnly=dir;el("rv-msg").textContent="";
-  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambiano solo nome e giorno.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
+  var bt=el("rv-btns");bt.textContent="";bt.hidden=!dir;if(dir)rvButtons(b).forEach(function(x){bt.append(x[1]?h("a",{href:x[1],target:"_blank",rel:"noopener",text:x[0]}):h("span",{text:x[0]}))});
+  el("rv-from").textContent=dir?"Parte dal numero WhatsApp di Dvor (+39 392 388 3900) tramite il bot, senza aprire il telefono. Il testo è quello del modello «"+c.tpl+"» approvato da Meta: cambiano solo nome e giorno. Sotto ci sono i pulsanti per Google e Tripadvisor.":"Si apre WhatsApp su questo telefono con il messaggio già scritto: controlli e premi invio. Parte dal WhatsApp di questo telefono.";
   el("rv-send").textContent=dir?"Invia dal WhatsApp di Dvor":"Apri in WhatsApp";
   el("rv-alt").hidden=!dir;
   el("rv-send").disabled=el("rv-alt").disabled=!num;el("rv-ph").hidden=!!c.link;
@@ -2385,15 +2398,15 @@ function rvInit(){
   el("rv-alt").addEventListener("click",function(){var b=S.rvB,num=rvPhone(b&&b.phone);if(b&&num)rvChat(b,el("rv-txt").value.trim(),num)});
   /* settings card */
   el("rv-save").addEventListener("click",async function(){
-    var m=el("rv-smsg"),link=el("rv-link").value.trim();
-    if(link&&!/^https:\/\/\S+$/.test(link)){m.textContent="Il link deve iniziare con https://";return}
-    var v={link:link,mode:el("rv-mode").value==="chat"?"chat":"direct",tpl:(el("rv-tpl").value.trim()||"recensione_dvor").replace(/[^a-z0-9_]/g,"").slice(0,60),msg_it:el("rv-msg-it").value.trim(),msg_en:el("rv-msg-en").value.trim()};
+    var m=el("rv-smsg"),link=el("rv-link").value.trim(),ta=el("rv-ta").value.trim();
+    if((link&&!/^https:\/\/\S+$/.test(link))||(ta&&!/^https:\/\/\S+$/.test(ta))){m.textContent="I link devono iniziare con https://";return}
+    var v={link:link,ta:ta,mode:el("rv-mode").value==="chat"?"chat":"direct",tpl:(el("rv-tpl").value.trim()||"recensione_dvor").replace(/[^a-z0-9_]/g,"").slice(0,60),msg_it:el("rv-msg-it").value.trim(),msg_en:el("rv-msg-en").value.trim()};
     try{await db.doc("settings/review").set(v);S.review=v;m.textContent="Salvato.";renderToday()}catch(e){m.textContent="Non salvato: "+((e&&e.message)||"errore")}
   });
   el("rv-test").addEventListener("click",function(){var c=rvCfg();window.open(el("rv-link").value.trim()||c.link||"https://www.google.com/maps/search/Osteria+Dvor+San+Floriano+del+Collio","_blank","noopener")});
 }
-function rvFill(){var c=rvCfg();if(!el("rv-link"))return;el("rv-link").value=c.link;el("rv-mode").value=c.mode;el("rv-tpl").value=c.tpl;el("rv-msg-it").value=c.msg_it;el("rv-msg-en").value=c.msg_en;
-  el("rv-msg-it").placeholder=RV_MSG.it;el("rv-msg-en").placeholder=RV_MSG.en}
+function rvFill(){var c=rvCfg();if(!el("rv-link"))return;el("rv-link").value=c.link;el("rv-ta").value=c.ta;el("rv-mode").value=c.mode;el("rv-tpl").value=c.tpl;el("rv-msg-it").value=c.msg_it;el("rv-msg-en").value=c.msg_en;
+  var tail="\nGoogle: {link}\nTripadvisor: {ta}\n"+RV_SIGN;el("rv-msg-it").placeholder=RV_MSG.it+tail;el("rv-msg-en").placeholder=RV_MSG.en+tail}
 function rvApply(d){S.review=d&&d.exists?(d.data()||{}):{};rvFill();if(S.view==="staff")renderToday()}
 /* ---------- staff: the week at a glance, under today's service ---------- */
 /* bookings are loaded from last week's Monday, so the chart can go back one week and compare with it */
