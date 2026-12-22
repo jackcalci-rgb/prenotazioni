@@ -45,7 +45,7 @@ return [
   ],
 
   // Facoltativo: bot WhatsApp (Meta Cloud API, /opt/whatsapp-restaurant-server) per le richieste di recensione dall'area staff.
-  // Indirizzo del bot (https://whatsapp.osteriadvor.com) e la sua BOOKING_API_KEY. Vuoti = solo «Apri WhatsApp sul telefono».
+  // Indirizzo del bot (https://whatsapp.profumidistria.com, l'unico con certificato valido) e la sua BOOKING_API_KEY (da /opt/whatsapp-restaurant-server/.env). Vuoti = solo «Apri WhatsApp sul telefono».
   'wa_bot_url' => '',
   'wa_bot_key' => '',
 
