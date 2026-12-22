@@ -1562,7 +1562,8 @@ async function boot(){
   dbStatus("Collegamento al database…");
   claude.use("db").then(function(d){
     db=d;if(!db){dbStatus("Database non disponibile.");return}
-    var bq=function(){return db.collection("bookings").where("date",">=",addDays(mondayOf(today()),-7)).limit(1000)};
+    /* from last week's Monday (chart) or RV_DAYS back (guests to ask for a review), whichever is earlier */
+    var bq=function(){var a=addDays(mondayOf(today()),-7),r=addDays(today(),-RV_DAYS);return db.collection("bookings").where("date",">=",r<a?r:a).limit(1000)};
     var eq=function(){return db.collection("events").limit(500)};
     var oq=function(){return db.collection("overrides").limit(500)};
     try{bq().onSnapshot(function(q){applyBookings(q,"live")},function(e){S.bkErr=(e&&e.code)||"errore"})}catch(e){S.bkErr="sub "+e.message}
@@ -2274,7 +2275,7 @@ function renderToday(){
    within RV_DAYS of the visit, and only once (reviewAsk). Everyone is asked the same way, nobody is filtered by how happy they were:
    Google forbids asking only happy guests and any reward in exchange; the Italian law of 2026 wants the review within 30 days. */
 /* Dvor's «write a review» page (Place ID of DVOR Osteria Enoteca, Via Castello 5, from the map on osteriadvor.com); the staff can change it in ⚙ */
-var RV_DAYS=7,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo",
+var RV_DAYS=25,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo",
   RV_TA="https://www.tripadvisor.it/Restaurant_Review-g580221-d33103625-Reviews-Osteria_Enoteca_Dvor-San_Floriano_del_Collio_Province_of_Gorizia_Friuli_Venezia_.html";
 /* body of the message; in «chat» mode the links follow as lines, in «direct» mode they are the template's two buttons (Google first, Tripadvisor second) */
 var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google o su Tripadvisor? Ci aiuta tanto.",
