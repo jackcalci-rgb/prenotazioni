@@ -1110,18 +1110,22 @@ switch ($op) {
     $tpl = preg_replace('/[^a-z0-9_]/', '', (string)($in['template'] ?? 'recensione_dvor'));
     $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 5);
     if (strlen($to) < 8) fail('bad_request', 'Numero non valido');
-    /* the bot refuses numbers that wrote STOP (code «stop») and sends each idempotency key once */
-    $ch = curl_init(rtrim($url, '/') . '/api/send-template');
+    /* bot command POST /api/messages (project 23_whatsapp_business). The id «review-<booking id>» must never change:
+       the bot blocks double sends on it, so a retry with the same id is safe (duplicate true). It refuses STOP and «no» to news by itself. */
+    $ch = curl_init(rtrim($url, '/') . '/api/messages');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
-      CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
-      CURLOPT_POSTFIELDS => json_encode(['to' => $to, 'template' => $tpl, 'lang' => (string)($b['lang'] ?? 'it'), 'vars' => $vars, 'idempotencyKey' => 'review-' . $id, 'kind' => 'review'])]);
+      CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Api-Key: ' . $key],
+      CURLOPT_POSTFIELDS => json_encode(['id' => 'review-' . $id, 'phone' => $to, 'template' => $tpl, 'variables' => $vars,
+        'language' => preg_match('/^(it|en|de|sl|nl)$/', (string)($b['lang'] ?? '')) ? $b['lang'] : 'it', 'name' => mb_substr((string)($b['name'] ?? ''), 0, 120)])]);
     $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-    $j = is_string($raw) ? json_decode($raw, true) : null;
-    if ($code < 200 || $code >= 300 || empty($j['ok'])) {
-      if (($j['error'] ?? '') === 'stop') fail('stop', 'Questo cliente ha scritto STOP: niente messaggi', 409);
-      fail('wa_failed', 'il bot WhatsApp non ha inviato (' . ($j['error'] ?? $code) . ')', 502);
+    $j = is_string($raw) ? json_decode($raw, true) : null; $err = (string)($j['error'] ?? ($code ?: 'network'));
+    if ($code !== 200 || empty($j['ok'])) {
+      $why = (string)($j['message'] ?? '');
+      if (in_array($err, ['opted_out', 'no_marketing_consent'], true)) fail($err, $why ?: 'Il cliente non vuole messaggi da Dvor: niente invio', 403);
+      if ($err === 'whatsapp_unknown') fail($err, 'esito incerto: riprova più tardi con lo stesso pulsante, il bot non manda due volte', 502);
+      fail('wa_failed', 'il bot WhatsApp non ha inviato' . ($why !== '' ? ': ' . $why : ' (' . $err . ')'), 502);
     }
-    out(['ok' => true, 'messageId' => (string)($j['messageId'] ?? '')]);
+    out(['ok' => true, 'messageId' => (string)($j['messageId'] ?? ''), 'duplicate' => !empty($j['duplicate']), 'language' => (string)($j['language'] ?? '')]);
   }
   case 'resend': {
     if (!$staff) fail('not_granted', 'Solo staff', 403);

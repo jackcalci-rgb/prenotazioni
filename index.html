@@ -396,7 +396,15 @@ html.staff body{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
 .rv-go{white-space:nowrap}
 .rv-warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:.45rem .7rem}
 .rv-line{display:flex;flex-direction:column;gap:.45rem;font-size:.9rem;border-top:1px solid var(--line);padding-top:.8rem}
-.rv-line.done span{color:var(--ok)}.rv-line.off span{color:var(--muted)}
+.rv-line.done span{color:var(--ok)}
+.rv-till{display:flex;flex-direction:column;gap:.35rem}.rv-till>span:empty{display:none}
+.rv-tick{font-size:.92rem;align-items:center;flex:none;flex-direction:row;gap:.55rem;color:var(--ink);min-height:44px;cursor:pointer}
+.rv-tick input{width:1.35rem;height:1.35rem;flex:none}
+.rv-ph{display:flex;gap:.4rem}.rv-ph input{flex:1;min-width:0}
+.rv-cassa{border-top:1px solid var(--line);padding-top:.7rem}
+.rv-cassa summary{cursor:pointer;padding:.25rem 0}
+.rv-cassa .rv-list{margin-top:.6rem}
+.rv-cassa .rv-row{flex-wrap:wrap;align-items:flex-start}.rv-line.off span{color:var(--muted)}
 .bigb.wa,.btn.wa,#rvdlg .btn.wa{background:#1F7A4D;border-color:#1F7A4D;color:#fff}
 #rvdlg .in{padding:1.2rem;display:flex;flex-direction:column;gap:.8rem}
 #rv-txt{min-height:8.5rem;font:inherit;line-height:1.45}
@@ -2260,7 +2268,8 @@ function renderToday(){
    Only guests who ticked «feedbackOk» on the form (or said yes on the phone), who are marked arrived, with a phone number,
    within RV_DAYS of the visit, and only once (reviewAsk). Everyone is asked the same way, nobody is filtered by how happy they were:
    Google forbids asking only happy guests and any reward in exchange; the Italian law of 2026 wants the review within 30 days. */
-var RV_DAYS=7,RV_PH="https://g.page/r/IL-CODICE-DI-DVOR/review";
+/* Dvor's «write a review» page (Place ID of DVOR Osteria Enoteca, Via Castello 5, from the map on osteriadvor.com); the staff can change it in ⚙ */
+var RV_DAYS=7,RV_PH="https://search.google.com/local/writereview?placeid=ChIJm66lKYyqe0cRuNRvuFURfgo";
 var RV_MSG={it:"Ciao {nome}, grazie di essere stati da noi {quando}! Se ti va, ci lasci due righe su Google? Ci aiuta tanto: {link}\nJack, Osteria Dvor",
   en:"Hi {nome}, thank you for joining us {quando}! If you have a minute, would you leave us a few words on Google? It really helps: {link}\nJack, Osteria Dvor",
   de:"Hallo {nome}, danke, dass Sie {quando} bei uns waren! Wenn Sie mögen, schreiben Sie uns ein paar Zeilen auf Google? Das hilft uns sehr: {link}\nJack, Osteria Dvor",
@@ -2270,7 +2279,7 @@ var RV_WHEN={it:["oggi","ieri"],en:["today","yesterday"],de:["heute","gestern"],
 S.review=S.review||{};
 /* mode «direct»: the WhatsApp bot (Meta Cloud API, number +39 392 388 3900) sends an approved template, so the text is the template's and cannot be changed here;
    mode «chat»: wa.me opens WhatsApp on the staff device with the text ready (it leaves from that phone's own WhatsApp) */
-function rvCfg(){var r=S.review||{};return {link:r.link||"",mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
+function rvCfg(){var r=S.review||{};return {link:r.link||RV_PH,mode:r.mode==="chat"?"chat":"direct",tpl:r.tpl||"recensione_dvor",msg_it:r.msg_it||"",msg_en:r.msg_en||""}}
 function rvLang(b){return RV_MSG[b.lang]?b.lang:"it"}
 function rvWhen(b){var L=rvLang(b),n=Math.round((parseD(today())-parseD(b.date))/864e5);if(n<=0)return RV_WHEN[L][0];if(n===1)return RV_WHEN[L][1];
   var w=parseD(b.date).toLocaleDateString(LOC[L]||"it-IT",{weekday:"long"});return ({it:"",en:"on ",de:"am ",sl:"v ",nl:"op "})[L]+w}
@@ -2290,11 +2299,31 @@ function rvState(b){
 }
 function rvAgo(iso){var t=Date.parse(iso||"");if(isNaN(t))return"";var d=new Date(t);return fmtDay(ymd(d))+" alle "+hm(d.getHours()*60+d.getMinutes())}
 function rvBtn(b,cls){return h("button",{class:(cls||"btn small")+" rv-go",type:"button",text:"⭐ Chiedi recensione",onclick:function(){openRv(b)}})}
+/* at the till: the staff ticks the consent the guest gives by voice (saved with who and when), and adds the phone if missing */
+function rvTill(b,compact){
+  var cb=h("input",{type:"checkbox"});cb.checked=!!b.feedbackOk;
+  var ph=rvPhone(b.phone)?null:h("input",{type:"tel",placeholder:"Numero WhatsApp",inputmode:"tel",autocomplete:"off","aria-label":"Numero WhatsApp di "+(b.name||"ospite")});
+  var msg=h("span",{class:"small muted","aria-live":"polite"});
+  async function save(){
+    var v={feedbackOk:cb.checked};
+    if(cb.checked){v.feedbackSrc="cassa";v.feedbackAt=new Date().toISOString();v.feedbackBy=window.DVOR_MY_NAME||""}
+    if(ph&&ph.value.trim()){if(!rvPhone(ph.value)){msg.textContent="Numero non valido";return}v.phone=ph.value.trim()}
+    msg.textContent="Salvo…";Object.assign(b,v);
+    try{await db.doc("bookings/"+b.id).update(v);msg.textContent=cb.checked?"✓ Salvato":"Tolto";setTimeout(renderToday,700)}catch(e){msg.textContent="Non salvato: "+((e&&e.message)||e)}
+  }
+  cb.addEventListener("change",function(){if(!cb.checked||!ph||ph.value.trim())save();else{msg.textContent="Scrivi il numero e premi Salva";ph.focus()}});
+  var kids=[h("label",{class:"tick rv-tick"},[cb,h("span",{text:compact?"Ha detto sì in cassa":"L'ospite ha detto sì in cassa a un messaggio dopo la visita"})])];
+  if(ph)kids.push(h("div",{class:"rv-ph"},[ph,h("button",{class:"btn ghost small",type:"button",text:"Salva",onclick:function(){if(ph.value.trim()&&!cb.checked)cb.checked=true;save()}})]));
+  kids.push(msg);
+  return h("div",{class:"rv-till"},kids);
+}
 /* the line in the booking detail (side panel and phone sheet) */
 function rvLine(b){var s=rvState(b);if(s==="no")return null;
+  if(s==="done"&&b.reviewAsk.via==="stop")return h("div",{class:"rv-line off"},[h("span",{text:"Non scrivere: ha chiesto a Dvor di non mandargli messaggi (STOP)."})]);
   if(s==="done")return h("div",{class:"rv-line done"},[h("span",{text:"⭐ Recensione chiesta "+rvAgo(b.reviewAsk.at)+(b.reviewAsk.via==="direct"?" dal WhatsApp di Dvor":" su WhatsApp dal telefono")})]);
-  if(s==="ok")return h("div",{class:"rv-line"},[h("span",{text:"Ha detto sì a un messaggio dopo la visita."}),rvBtn(b,"bigb wa")]);
-  return h("div",{class:"rv-line off"},[h("span",{text:s==="noconsent"?"Recensione: non ha dato il consenso a essere ricontattato.":s==="nophone"?"Recensione: manca il numero di telefono.":"Recensione: sono passati più di "+RV_DAYS+" giorni dalla visita."})]);
+  if(s==="ok")return h("div",{class:"rv-line"},[h("span",{text:b.feedbackSrc==="cassa"?"Ha detto sì in cassa"+(b.feedbackAt?" ("+rvAgo(b.feedbackAt)+")":"")+" a un messaggio dopo la visita.":"Ha detto sì a un messaggio dopo la visita."}),rvBtn(b,"bigb wa"),b.feedbackSrc==="cassa"?rvTill(b):null]);
+  if(s==="old")return h("div",{class:"rv-line off"},[h("span",{text:"Recensione: sono passati più di "+RV_DAYS+" giorni dalla visita."})]);
+  return h("div",{class:"rv-line off"},[h("span",{text:s==="noconsent"?"Recensione: nel modulo non ha dato il consenso.":"Recensione: ha dato il consenso ma manca il numero."}),rvTill(b)]);
 }
 /* the list on «Oggi»: arrived in the last RV_DAYS days, consent given, not asked yet */
 function rvBox(){
@@ -2310,6 +2339,13 @@ function rvBox(){
     return h("div",{class:"rv-row"},[h("div",{class:"rv-who"},[h("b",{text:b.name||"Ospite"}),h("span",{class:"small muted",text:rvWhenIt(b)+" "+b.time+" · "+b.party+(+b.party===1?" persona":" persone")}),h("span",{class:"small muted num",text:b.phone||""})]),rvBtn(b,"btn small")])})));
   var foot=[done.length?done.length+(done.length===1?" già contattato":" già contattati"):"",skip.length?skip.length+" senza consenso o senza numero (niente messaggio)":""].filter(Boolean).join(" · ");
   if(foot)box.append(h("p",{class:"small muted",text:foot}));
+  /* the till list: tick who says yes while paying (open on its own when today has someone to ask) */
+  if(skip.length){skip.sort(function(a,b){return (b.date+b.time).localeCompare(a.date+a.time)});
+    var tod=skip.filter(function(b){return b.date===today()}).length;
+    var dt=h("details",{class:"rv-cassa"},[h("summary",{},[h("b",{text:"In cassa: chi dice sì?"}),h("span",{class:"small muted",text:" "+skip.length+(skip.length===1?" ospite":" ospiti")+" senza consenso o senza numero"+(tod?", "+tod+" di oggi":"")})]),
+      h("div",{class:"rv-list"},skip.map(function(b){return h("div",{class:"rv-row"},[h("div",{class:"rv-who"},[h("b",{text:b.name||"Ospite"}),h("span",{class:"small muted",text:rvWhenIt(b)+" "+b.time+" · "+b.party+(+b.party===1?" persona":" persone")+(b.phone?" · "+b.phone:"")})]),rvTill(b,true)])}))]);
+    if(S.rvCassa)dt.open=true;dt.addEventListener("toggle",function(){S.rvCassa=dt.open});
+    box.append(dt)}
   return box;
 }
 /* the message sheet: text ready, editable, then WhatsApp */
@@ -2340,7 +2376,9 @@ function rvInit(){
       try{if(!window.DVOR_WA_SEND)throw {message:"collegamento con il bot WhatsApp non ancora attivo"};
         await DVOR_WA_SEND({id:b.id,to:num,template:c.tpl,lang:rvLang(b),vars:[rvFirst(b),rvWhen(b)]});
         await rvMark(b,"direct");el("rv-msg").textContent="✓ Inviato dal WhatsApp di Dvor.";setTimeout(function(){d.close();renderToday()},1200)}
-      catch(e){btn.disabled=false;btn.textContent="Invia dal WhatsApp di Dvor";el("rv-msg").textContent="Non inviato: "+((e&&e.message)||e)+(e&&e.code==="stop"?"":" Puoi usare «Apri WhatsApp sul telefono».")}
+      catch(e){var no=e&&(e.code==="opted_out"||e.code==="no_marketing_consent");
+        btn.textContent="Invia dal WhatsApp di Dvor";el("rv-msg").textContent="Non inviato: "+((e&&e.message)||e)+(no||(e&&e.code==="whatsapp_unknown")?"":" Puoi usare «Apri WhatsApp sul telefono».");
+        if(no){el("rv-alt").hidden=true;await rvMark(b,"stop");setTimeout(function(){d.close();renderToday()},2500)}else btn.disabled=false}
       return}
     rvChat(b,txt,num);
   });
