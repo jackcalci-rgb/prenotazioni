@@ -44,6 +44,11 @@ return [
     'pass' => '',
   ],
 
+  // Facoltativo: bot WhatsApp (Meta Cloud API, /opt/whatsapp-restaurant-server) per le richieste di recensione dall'area staff.
+  // Indirizzo del bot (https://whatsapp.osteriadvor.com) e la sua BOOKING_API_KEY. Vuoti = solo «Apri WhatsApp sul telefono».
+  'wa_bot_url' => '',
+  'wa_bot_key' => '',
+
   // Facoltativo: chat dello chef. Senza chiave la chat non compare.
   'anthropic_api_key' => '',
   'anthropic_model'   => 'claude-haiku-5-5',
