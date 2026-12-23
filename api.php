@@ -1107,10 +1107,17 @@ switch ($op) {
     if (!empty($b['reviewAsk']['at'])) fail('already', 'Richiesta già inviata', 409);
     if ((strtotime((string)($b['date'] ?? '')) ?: 0) < strtotime('-30 days')) fail('too_late', 'Sono passati più di 30 giorni dalla visita', 403);
     if (($b['status'] ?? '') === 'cancelled') fail('not_granted', 'Prenotazione annullata', 403);
-    /* the number is always the booking's own (never one sent by the page): +39 for Italian mobiles written without prefix, 00 → international */
-    $to = preg_replace('/[^\d+]/', '', (string)($b['phone'] ?? ''));
-    if (str_starts_with($to, '+')) $to = substr($to, 1); elseif (str_starts_with($to, '00')) $to = substr($to, 2); elseif (preg_match('/^3\d{8,9}$/', $to)) $to = '39' . $to;
+    /* the number is always the booking's own (never one sent by the page). The bot wants it international with «+»:
+       +… or 00… as written; an Italian mobile without prefix (3…, 9-10 digits) gets +39; one starting with 0 has no country
+       code (landline or foreign number written the national way): refused rather than guessed; 11+ digits = already with prefix */
+    $raw0 = preg_replace('/[^\d+]/', '', (string)($b['phone'] ?? ''));
+    if (str_starts_with($raw0, '+')) $to = substr($raw0, 1);
+    elseif (str_starts_with($raw0, '00')) $to = substr($raw0, 2);
+    elseif (preg_match('/^3\d{8,9}$/', $raw0)) $to = '39' . $raw0;
+    elseif (preg_match('/^[1-9]\d{10,14}$/', $raw0)) $to = $raw0;
+    else $to = '';
     $to = preg_replace('/\D/', '', $to);
+    if ($to === '' || $to[0] === '0') fail('bad_phone', 'Numero senza prefisso internazionale: correggilo nella prenotazione (es. +39 333 1234567, +386 41 123456)');
     $tpl = preg_replace('/[^a-z0-9_]/', '', (string)($in['template'] ?? 'recensione_dvor'));
     $vars = array_slice(array_map(fn($v) => mb_substr((string)$v, 0, 60), is_array($in['vars'] ?? null) ? $in['vars'] : []), 0, 1); // recensione_dvor: {{1}} = first name only
     if (strlen($to) < 8 || strlen($to) > 15) fail('bad_request', 'Numero non valido');
@@ -1120,7 +1127,7 @@ switch ($op) {
     $ch = curl_init(rtrim($url, '/') . '/api/messages');
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
       CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Api-Key: ' . $key],
-      CURLOPT_POSTFIELDS => json_encode(['id' => 'review-' . $id, 'phone' => $to, 'template' => $tpl, 'variables' => $vars,
+      CURLOPT_POSTFIELDS => json_encode(['id' => 'review-' . $id, 'phone' => '+' . $to, 'template' => $tpl, 'variables' => $vars,
         'language' => preg_match('/^(it|en|de|sl|nl)$/', (string)($b['lang'] ?? '')) ? $b['lang'] : 'it', 'name' => mb_substr((string)($b['name'] ?? ''), 0, 120)])]);
     $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     $j = is_string($raw) ? json_decode($raw, true) : null; $err = (string)($j['error'] ?? ($code ?: 'network'));
