@@ -621,6 +621,117 @@ html.staff .cm-bars div:hover{background:var(--wine);opacity:1}
 html.staff .cm-prog div{background:var(--wine)}
 html.staff .cm-frame{border-radius:12px}
 html.staff .cm-inbox{background:var(--card);border-radius:12px}
+/* ---------- guest page, Dec 2026 redesign: photo header like the site, steps on the left, «Il tuo tavolo» on the right ---------- */
+html:not(.staff) body{font-weight:400}
+body{margin:0}
+.hero-sub{display:none}
+html:not(.staff):not(.embed) .wrap{max-width:1180px}
+html:not(.staff):not(.embed) header{position:relative;isolation:isolate;margin:0 calc(50% - 50vw) 2rem;padding:clamp(1.2rem,3vw,2rem) max(16px,calc(50vw - 590px)) clamp(2rem,5vw,3.2rem);min-height:min(56vh,520px);align-items:flex-end;border-bottom:0;
+  background:linear-gradient(180deg,rgba(18,14,12,.55) 0%,rgba(18,14,12,.1) 35%,rgba(18,14,12,.55) 70%,#120E0C 100%),url(icone/prenota-sera.jpg) center 60%/cover no-repeat}
+html:not(.staff):not(.embed) header>div:first-child{display:flex;flex-direction:column;align-self:stretch;gap:.4rem;max-width:760px}
+html:not(.staff):not(.embed) header .home-link{align-self:flex-start;margin-bottom:auto;background:rgba(18,14,12,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-color:rgba(243,237,228,.35);color:#F3EDE4}
+html:not(.staff):not(.embed) header .caps{margin-top:auto;color:var(--gold)}
+html:not(.staff):not(.embed) header h1{font-size:clamp(2.8rem,8vw,5.6rem);letter-spacing:-.045em;line-height:.95;text-shadow:0 2px 30px rgba(0,0,0,.35)}
+html:not(.staff):not(.embed) .hero-sub{display:block;margin:.5rem 0 0;max-width:34rem;font-size:1.15rem;line-height:1.5;color:#E9E1D6}
+html:not(.staff):not(.embed) header>.row{position:absolute;top:clamp(1.2rem,3vw,2rem);right:max(16px,calc(50vw - 590px))}
+html:not(.staff):not(.embed) #lang{background:rgba(18,14,12,.45);backdrop-filter:blur(6px);border-color:rgba(243,237,228,.35);border-radius:999px;padding:.4rem 2rem .4rem .9rem}
+@media (max-width:560px){html:not(.staff):not(.embed) header{min-height:60vh}html:not(.staff):not(.embed) .hero-sub{font-size:1.02rem}}
+
+/* steps */
+#wiz{display:none}
+html.wz #wiz{display:flex;flex-direction:column;gap:1.25rem;order:-2}
+html.wz #manual{display:none}
+#wiz.card{padding:clamp(1.2rem,3vw,2rem);border-radius:24px}
+.wz-top{display:flex;align-items:center;gap:.75rem;min-height:2.4rem}
+.wz-back{border:1px solid var(--line2);background:transparent;color:var(--ink);font:500 .95rem var(--sans);border-radius:999px;padding:.45rem 1rem;cursor:pointer}
+.wz-back:hover{border-color:var(--gold);color:var(--gold)}
+.wz-back[hidden]{display:none}
+.wz-n{margin-left:auto;font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);white-space:nowrap}
+.wz-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.wz-bar i{height:3px;border-radius:2px;background:var(--line)}
+.wz-bar i.on{background:var(--wine)}
+.wz-q{font:600 clamp(2rem,4.5vw,2.9rem)/1 var(--display);letter-spacing:-.04em;margin:.2rem 0 0}
+.wz-sum{display:flex;flex-wrap:wrap;gap:.4rem}
+.wz-sum button{border:1px solid var(--line2);background:transparent;color:var(--ink);font:500 .95rem var(--sans);border-radius:999px;padding:.35rem .9rem;cursor:pointer}
+.wz-sum button::after{content:" ✎";color:var(--muted);font-size:.8em}
+.wz-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+.wz-b{min-height:68px;border:1px solid var(--line2);background:var(--bg);color:var(--ink);border-radius:16px;font:600 1.6rem var(--display);letter-spacing:-.02em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:.3rem;transition:border-color .15s,background .15s,transform .08s}
+.wz-b:hover{border-color:var(--gold)}
+.wz-b:active{transform:scale(.97)}
+.wz-grid.t3 .wz-b{font-size:1.25rem;min-height:60px}
+.wz-b small{font:500 .74rem var(--sans);color:var(--warn);letter-spacing:.02em}
+.wz-b small.pr{color:var(--ok)}
+.wz-b.sel{background:var(--wine);border-color:var(--wine);color:var(--on-wine)}
+.wz-b.sel small{color:inherit}
+.wz-b.wide{grid-column:span 4;font:500 1.05rem var(--sans);min-height:52px;letter-spacing:0}
+@media (min-width:700px){.wz-grid{grid-template-columns:repeat(8,1fr)}.wz-b.wide{grid-column:span 8}.wz-grid.t3{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+.wz-days{display:grid;grid-template-columns:1fr;gap:.55rem}
+@media (min-width:700px){.wz-days{grid-template-columns:1fr 1fr}}
+.wz-d{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;width:100%;min-height:72px;text-align:left;border:1px solid var(--line2);background:var(--bg);color:var(--ink);border-radius:16px;padding:.75rem 1rem;font:inherit;cursor:pointer;transition:border-color .15s}
+.wz-d:hover:not(:disabled){border-color:var(--gold)}
+.wz-d:disabled{opacity:.45;cursor:default}
+.wz-d:disabled .chev{visibility:hidden}
+.wz-d .dl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.wz-d .dl b{font:600 1.2rem var(--display);letter-spacing:-.02em}
+.wz-d .dl span{font-size:.95rem;color:var(--muted)}
+.wz-d .evn{flex:1 0 100%;order:5;color:var(--gold);font-weight:500;line-height:1.3;margin-top:-.2rem}
+.wz-d .dr{flex:0 0 auto;text-align:right;font-size:.9rem;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:.2rem}
+.wz-d .tg{font:600 .74rem var(--sans);border-radius:999px;padding:.08rem .55rem;border:0}
+.wz-d .tg.few{background:var(--warn-bg);color:var(--warn)}
+.wz-d .tg.pr{background:var(--ok-bg);color:var(--ok)}
+.wz-d .tg.so{background:var(--wine);color:#fff}
+.wz-d .chev{color:var(--gold);font-size:1.4rem;flex:0 0 auto}
+.wz-link{border:0;background:transparent;color:var(--gold);font:500 1rem var(--sans);text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--gold) 50%,transparent);padding:.4rem 0;cursor:pointer;align-self:flex-start}
+.wz-ev{display:flex;gap:.9rem;align-items:center;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:16px;padding:.7rem;background:var(--bg)}
+.wz-ev img{width:84px;height:84px;border-radius:12px;object-fit:cover;flex:0 0 auto}
+.wz-ev .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:.1rem}
+.wz-ev b{font:600 1.2rem/1.15 var(--display);letter-spacing:-.02em}
+.wz-svc{font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:-.5rem}
+.wz-msg{margin:0;font-size:1rem}
+.wz-msg.few{color:var(--warn);font-weight:500}
+html.wz #wz-prop #proposal{border:0;padding:0;background:transparent}
+html.wz #proposal .row>label,html.wz #proposal .stack>label{flex:1 1 200px}
+html.wz #proposal input:not([type=checkbox]):not([type=radio]),html.wz #proposal select,html.wz #proposal textarea{font-size:1.05rem;min-height:50px}
+html.wz #proposal .big{font-size:1.6rem}
+@media (max-width:700px){html.wz #proposal .row{flex-direction:column;align-items:stretch}html.wz #proposal .row>label{flex:0 0 auto}}
+.wz-more{border:1px solid var(--line2);border-radius:16px;padding:.2rem 1rem}
+.wz-more>summary{cursor:pointer;padding:.8rem 0;font-weight:500}
+.wz-more[open]{padding-bottom:1rem}
+.wz-ok{margin:0;color:var(--ok);font-weight:500}
+.wz-cta{margin:0 calc(-1 * clamp(1.2rem,3vw,2rem)) calc(-1 * clamp(1.2rem,3vw,2rem));padding:.9rem clamp(1.2rem,3vw,2rem) calc(.9rem + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);border-radius:0 0 24px 24px}
+.wz-cta .btn{width:100%;min-height:56px;font-size:1.05rem}
+@media (max-width:700px){.wz-cta{position:sticky;bottom:0;z-index:5}}
+@media (min-width:701px){.wz-cta{margin:0;padding:0;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}.wz-cta .btn{width:auto;min-width:280px}}
+.wz-cta p:empty{display:none}
+.wz-cta p{margin:.4rem 0 0;color:var(--bad)}
+
+/* «Il tuo tavolo» */
+.wz-side{display:none}
+html.wz .wz-side{display:flex;flex-direction:column;gap:.15rem;order:-1;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:1.3rem}
+.sd-cap{font:600 1.5rem var(--display);letter-spacing:-.03em;margin:0 0 .6rem}
+.sd-l{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;border:0;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:inherit;text-align:left;padding:.7rem 0;cursor:pointer}
+.sd-l:disabled{cursor:default}
+.sd-l .sd-v{font-style:italic;font-size:.95rem}
+.sd-l.on .sd-v{font:600 1.05rem var(--display);font-style:normal;color:var(--ink);letter-spacing:-.01em}
+.sd-l.on:hover .sd-v{color:var(--gold)}
+.sd-l.cur .sd-k{color:var(--gold)}
+.sd-k{font-size:.78rem;letter-spacing:.16em;text-transform:uppercase}
+.sd-room{display:flex;gap:.9rem;align-items:center;padding:.9rem 0;border-bottom:1px solid var(--line)}
+.sd-room img{width:88px;height:86px;border-radius:14px;object-fit:cover;flex:0 0 auto;opacity:.85}
+.sd-room .sd-k{color:var(--muted)}
+.sd-room p{margin:.25rem 0 0;font-size:.9rem;line-height:1.4;color:var(--muted)}
+.sd-soon{font:600 .68rem var(--sans);font-style:normal;letter-spacing:.08em;color:#120E0C;background:var(--gold);border-radius:999px;padding:.05rem .45rem;margin-left:.3rem;vertical-align:1px}
+.sd-perks{list-style:none;margin:.9rem 0 0;padding:0;display:flex;flex-direction:column;gap:.35rem;font-size:.95rem}
+.sd-perks li::before{content:"✓";color:var(--gold);margin-right:.55rem}
+.sd-call{margin:.9rem 0 0;font-size:.95rem;color:var(--muted)}
+.sd-call a{color:var(--ink);text-underline-offset:3px}
+@media (min-width:980px){
+  html.wz #v-guest{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.5rem;align-items:start}
+  html.wz #v-guest>*{grid-column:1}
+  html.wz #v-guest>.wz-side{grid-column:2;grid-row:1/span 6;position:sticky;top:1.5rem}
+}
+@media (max-width:979px){html.wz .wz-side{order:0}html.wz .wz-side .sd-l,html.wz .wz-side .sd-cap{display:none}html.wz .wz-side .sd-room{padding-top:0}}
+
 </style>
 </head>
 <body>
@@ -631,6 +742,7 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
       <a id="home-link" class="home-link" href="https://www.osteriadvor.com/"><span aria-hidden="true">←</span> <span id="t-home">Torna al sito</span></a>
       <div class="caps">Osteria Enoteca Dvor</div>
       <h1 id="h-title">Prenota un tavolo</h1>
+      <p class="hero-sub" id="hero-sub"></p>
     </div>
     <div class="row" style="align-items:center">
       <select id="lang" aria-label="Lingua" style="width:auto">
@@ -645,7 +757,14 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
 
   <!-- GUEST -->
   <section id="v-guest" class="stack">
-    <div id="g-events" class="stack">
+    <div id="wiz" class="card" aria-live="polite">
+      <div class="wz-top"><button type="button" class="wz-back" id="wz-back" hidden>‹ <span id="wz-back-t">Indietro</span></button><span class="wz-n" id="wz-n"></span></div>
+      <div class="wz-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="wz-body" class="stack"></div>
+      <div id="wz-prop"></div>
+    </div>
+    <aside id="wz-side" class="wz-side" aria-label="Il tuo tavolo"></aside>
+    <div id="g-events" class="stack" hidden>
       <h2 id="t-events">Eventi in arrivo</h2>
       <div class="evs" id="evs"></div>
     </div>
@@ -1742,6 +1861,7 @@ function altButtons(list,party){
 }
 function showProposal(c){
   S.proposal=c;S.nudged=false;el("nudge").hidden=true;
+  var wz=wzOn();if(wz){WZ.date=c.date;WZ.party=c.party;WZ.time=c.time;WZ.step=4;renderWiz();var w=el("wiz");if(w.getBoundingClientRect().top<0)w.scrollIntoView({block:"start"})}
   S.journey.push({sec:Math.round((Date.now()-S.t0)/1000),date:c.date,weekday:c.date?wd(c.date):"",time:c.time,party:c.party,ok:c.ok,reason:c.reason||"",discount:c.discount||0,dinnerGuests:c.dinner?c.dinner.guestsSoFar:null});if(S.journey.length>20)S.journey.shift();
   var box=el("proposal");box.textContent="";box.hidden=false;
   var head=h("div",{class:"proposal stack"},[
@@ -1763,10 +1883,16 @@ function showProposal(c){
     return;
   }
   var facts=h("div",{class:"chips"});
+  if(wz){
+    /* one message only: last seats when they are few, otherwise simply «available» */
+    if(c.seatsLeft!=null&&c.seatsLeft<=15)box.append(h("p",{class:"wz-msg few",text:t("seatsLeft",{n:c.seatsLeft})}));
+    else box.append(h("p",{class:"wz-ok",text:tw("ok")}));
+  }else{
   facts.append(h("span",{class:"pill s-confirmed",text:t("available")}));
   if(c.seatsLeft!=null&&c.seatsLeft<=15)facts.append(h("span",{class:"pill s-lastcall",text:t("seatsLeft",{n:c.seatsLeft})}));
   if(showFull(c.fullPct))box.append(fullBar(c.fullPct));
   var ul=urgencyLine(c);if(ul)box.append(ul);
+  }
   if(c.dinner){
   }
   box.append(facts);
@@ -1780,6 +1906,7 @@ function showProposal(c){
     h("label",{},[t("email"),h("input",{id:"b-email",type:"email",autocomplete:"email"})])
   ]);
   box.append(f);
+  var main=box;if(wz){box=h("details",{class:"wz-more stack"},[h("summary",{text:tw("optional")})]);if(c.notes||c.tasting||c.kids)box.open=true;main.append(box)}
   if(c.party>1)box.append(h("div",{class:"stack",style:"gap:.25rem"},[h("label",{},[t("kids"),kidsSelect("b-kids",c.party,c.kids)]),h("p",{class:"small muted",text:t("kidsHint")})]));
   box.append(h("div",{class:"row"},[
     h("label",{},[t("carta"),h("input",{id:"b-carta",type:"number",min:"0",max:String(c.party),value:String(c.party)})]),
@@ -1788,10 +1915,11 @@ function showProposal(c){
   var syncMenu=function(src){var a=el("b-carta"),b=el("b-tast"),P=c.party;var v=Math.max(0,Math.min(P,Math.round(+src.value||0)));src.value=v;(src===a?b:a).value=P-v};
   el("b-carta").addEventListener("input",function(){syncMenu(this)});el("b-tast").addEventListener("input",function(){syncMenu(this)});
   box.append(h("label",{},[t("notes"),h("textarea",{id:"b-notes"})]));
+  if(wz)box=main;
   box.append(h("label",{class:"tick"},[h("input",{type:"checkbox",id:"b-mkt"}),h("span",{text:t("mkt")})]));
   box.append(h("label",{class:"tick"},[h("input",{type:"checkbox",id:"b-fb"}),h("span",{text:t("fb")})]));
   var msg=h("p",{class:"small",id:"b-msg"});
-  box.append(h("div",{class:"row"},[h("button",{class:"btn",type:"button",id:"b-go",text:t("book"),onclick:function(){book(c)}}),msg]));
+  box.append(h("div",{class:wz?"wz-cta":"row"},[h("button",{class:"btn",type:"button",id:"b-go",text:t("book"),onclick:function(){book(c)}}),msg]));
   if(c.notes)el("b-notes").value=c.notes;
   if(c.tasting!=null){el("b-tast").value=c.tasting;syncMenu(el("b-tast"))}
   armIdle();
@@ -1815,6 +1943,7 @@ async function book(c){
     pb.append(h("div",{class:"proposal stack"},[h("div",{class:"caps",text:"✓ "+t("doneT")}),h("div",{class:"big",text:fmtDay(c.date,true)+" · "+c.time+" · "+partyTxt(bk)})]),
       h("p",{class:"small",text:t("mailTo",{e:email})}),h("div",{class:"small caps",text:t("addCal")}),calButtons(bk));
     bubble("bot",t("booked")+": "+fmtDay(c.date,true)+" · "+c.time+" · "+partyTxt(bk));
+    if(wzOn()){WZ.step=5;renderWiz();el("wiz").scrollIntoView({block:"start"})}
     /* conversione per Google Ads / Meta (analytics.js): solo prenotazioni dei clienti, non dello staff */
     if(S.view==="guest")try{if(window.dvorConversione)dvorConversione({persone:c.party,evento:bk.eventTitle})}catch(_){}
   }catch(e){
@@ -2785,6 +2914,7 @@ function renderCal(){
     if(!clickable)cell.disabled=true;
     (function(d,inf){cell.addEventListener("click",function(){
       if(inf.state!=="open"&&inf.events.length){openEvent(inf.events[0]);return}
+      if(wzOn()){WZ.date=d;WZ.cal=false;wzSync();noteChange();wzGo(3);return}
       S.selDate=d;el("f-date").value=d;fillTimes();noteChange();renderCal();renderSlots();
       if(inf.events.length)openEvent(inf.events[0]);
     })})(d,inf);
@@ -2815,6 +2945,125 @@ function renderSlots(){
     }))]));
   });
 }
+
+/* ---------- guest on a phone: one step at a time (guests, day, time, details) ---------- */
+var TW={
+it:{hero:"Scegli persone, giorno e orario: la conferma arriva subito via email.",sideT:"Il tuo tavolo",sParty:"Persone",sDay:"Giorno",sTime:"Orario",sRoom:"Sala e tavolo",soonTag:"Presto",soon:"Presto potrai scegliere la sala e il tavolo: sale grandi, enoteca o chef experience.",pick:"da scegliere",perk1:"Conferma immediata via email",perk2:"Cambi o disdici quando vuoi",perk3:"Per gruppi oltre 20 persone chiamaci",call:"Preferisci chiamare?",step:"Passo {n} di 4",back:"Indietro",qParty:"Quante persone?",more:"Più di 8",morePick:"Quante persone siete?",bigCall:"Per più di 20 persone chiamaci al +39 0481 090740.",qDay:"Che giorno?",today:"Oggi",tomorrow:"Domani",both:"Pranzo e cena",onlyL:"Solo pranzo",onlyD:"Solo cena",full:"Completo",otherDate:"Scegli un'altra data dal calendario",closedOn:"Giorni di chiusura: {d}",qTime:"A che ora?",details:"Dettagli",otherDay:"Scegli un altro giorno",qData:"I tuoi dati",optional:"Bambini, menù e note (facoltativo)",ok:"✓ Tavolo disponibile",done:"Fatto",newB:"Fai un'altra prenotazione",fewDay:"Ultimi posti in questo giorno",few:"ultimi posti",person:"persona"},
+en:{hero:"Choose guests, day and time: the confirmation arrives straight away by email.",sideT:"Your table",sParty:"Guests",sDay:"Day",sTime:"Time",sRoom:"Room and table",soonTag:"Soon",soon:"Soon you will be able to choose the room and the table: main rooms, wine bar or chef experience.",pick:"to choose",perk1:"Instant confirmation by email",perk2:"Change or cancel whenever you like",perk3:"Groups over 20: please call us",call:"Rather call?",step:"Step {n} of 4",back:"Back",qParty:"How many guests?",more:"More than 8",morePick:"How many are you?",bigCall:"For more than 20 guests please call +39 0481 090740.",qDay:"Which day?",today:"Today",tomorrow:"Tomorrow",both:"Lunch and dinner",onlyL:"Lunch only",onlyD:"Dinner only",full:"Fully booked",otherDate:"Pick another date from the calendar",closedOn:"Closed on: {d}",qTime:"What time?",details:"Details",otherDay:"Pick another day",qData:"Your details",optional:"Children, menu and notes (optional)",ok:"✓ Table available",done:"Done",newB:"Make another booking",fewDay:"Last seats on this day",few:"last seats",person:"guest"},
+de:{hero:"Personen, Tag und Uhrzeit wählen: die Bestätigung kommt sofort per E-Mail.",sideT:"Ihr Tisch",sParty:"Personen",sDay:"Tag",sTime:"Uhrzeit",sRoom:"Raum und Tisch",soonTag:"Bald",soon:"Bald können Sie Raum und Tisch wählen: große Säle, Vinothek oder Chef Experience.",pick:"wählen",perk1:"Sofortige Bestätigung per E-Mail",perk2:"Jederzeit ändern oder stornieren",perk3:"Gruppen über 20: bitte anrufen",call:"Lieber anrufen?",step:"Schritt {n} von 4",back:"Zurück",qParty:"Wie viele Personen?",more:"Mehr als 8",morePick:"Wie viele Personen sind Sie?",bigCall:"Für mehr als 20 Personen rufen Sie uns bitte an: +39 0481 090740.",qDay:"Welcher Tag?",today:"Heute",tomorrow:"Morgen",both:"Mittag- und Abendessen",onlyL:"Nur mittags",onlyD:"Nur abends",full:"Ausgebucht",otherDate:"Anderes Datum im Kalender wählen",closedOn:"Ruhetage: {d}",qTime:"Um wie viel Uhr?",details:"Details",otherDay:"Anderen Tag wählen",qData:"Ihre Daten",optional:"Kinder, Menü und Hinweise (freiwillig)",ok:"✓ Tisch verfügbar",done:"Fertig",newB:"Weitere Reservierung",fewDay:"Letzte Plätze an diesem Tag",few:"letzte Plätze",person:"Person"},
+sl:{hero:"Izberite število oseb, dan in uro: potrditev prejmete takoj po e-pošti.",sideT:"Vaša miza",sParty:"Osebe",sDay:"Dan",sTime:"Ura",sRoom:"Prostor in miza",soonTag:"Kmalu",soon:"Kmalu boste lahko izbrali prostor in mizo: veliki sobi, vinoteka ali chef experience.",pick:"izberite",perk1:"Takojšnja potrditev po e-pošti",perk2:"Spremenite ali odpovejte kadarkoli",perk3:"Skupine nad 20 oseb: pokličite nas",call:"Raje pokličete?",step:"Korak {n} od 4",back:"Nazaj",qParty:"Koliko oseb?",more:"Več kot 8",morePick:"Koliko vas je?",bigCall:"Za več kot 20 oseb nas pokličite: +39 0481 090740.",qDay:"Kateri dan?",today:"Danes",tomorrow:"Jutri",both:"Kosilo in večerja",onlyL:"Samo kosilo",onlyD:"Samo večerja",full:"Zasedeno",otherDate:"Izberite drug datum v koledarju",closedOn:"Zaprto: {d}",qTime:"Ob kateri uri?",details:"Podrobnosti",otherDay:"Izberite drug dan",qData:"Vaši podatki",optional:"Otroci, meni in opombe (neobvezno)",ok:"✓ Miza je na voljo",done:"Končano",newB:"Nova rezervacija",fewDay:"Zadnja mesta ta dan",few:"zadnja mesta",person:"oseba"},
+nl:{hero:"Kies personen, dag en tijd: de bevestiging komt meteen per e-mail.",sideT:"Uw tafel",sParty:"Personen",sDay:"Dag",sTime:"Tijd",sRoom:"Zaal en tafel",soonTag:"Binnenkort",soon:"Binnenkort kiest u zelf zaal en tafel: grote zalen, wijnbar of chef experience.",pick:"te kiezen",perk1:"Meteen bevestigd per e-mail",perk2:"Wijzigen of annuleren wanneer u wilt",perk3:"Groepen boven 20: bel ons",call:"Liever bellen?",step:"Stap {n} van 4",back:"Terug",qParty:"Met hoeveel personen?",more:"Meer dan 8",morePick:"Met hoeveel zijn jullie?",bigCall:"Voor meer dan 20 personen bel ons: +39 0481 090740.",qDay:"Welke dag?",today:"Vandaag",tomorrow:"Morgen",both:"Lunch en diner",onlyL:"Alleen lunch",onlyD:"Alleen diner",full:"Volgeboekt",otherDate:"Kies een andere datum in de kalender",closedOn:"Gesloten op: {d}",qTime:"Hoe laat?",details:"Details",otherDay:"Kies een andere dag",qData:"Jouw gegevens",optional:"Kinderen, menu en opmerkingen (optioneel)",ok:"✓ Tafel beschikbaar",done:"Klaar",newB:"Nog een reservering",fewDay:"Laatste plaatsen op deze dag",few:"laatste plaatsen",person:"persoon"}};
+function tw(k,v){var s=(TW[S.lang]||TW.it)[k]||TW.it[k]||k;if(v)for(var x in v)s=s.split("{"+x+"}").join(v[x]);return s}
+var WZ={step:1,party:2,date:null,time:null,cal:false,big:false},CALNODE=el("cal");
+var WZMQ={matches:true}; /* the stepped flow on every screen (Dec 2026 redesign): on wide screens the summary sits beside it */
+function wzOn(){return !!WZMQ.matches&&S.view==="guest"}
+/* the stepped flow on phones, the month calendar on wider screens: the booking card (#proposal) and the calendar move between the two */
+function wzMode(){
+  var on=!!WZMQ.matches,pr=el("proposal"),slot=el("wz-prop");
+  document.documentElement.classList.toggle("wz",on);
+  if(on){if(pr.parentNode!==slot)slot.append(pr)}
+  else{if(pr.parentNode===slot)el("manual").after(pr);if(CALNODE.parentNode!==el("manual"))el("t-manual").after(CALNODE);pr.hidden=!S.proposal&&!S.lastBooked}
+  render();
+}
+if(WZMQ.addEventListener)WZMQ.addEventListener("change",wzMode);else if(WZMQ.addListener)WZMQ.addListener(wzMode);
+function wzGo(step){WZ.step=step;if(step<4){S.proposal=null;el("proposal").hidden=true;el("nudge").hidden=true}renderWiz();var w=el("wiz");if(w.getBoundingClientRect().top<0)w.scrollIntoView({block:"start"})}
+function wzSync(){el("f-party").value=WZ.party;if(WZ.date){el("f-date").value=WZ.date;S.selDate=WZ.date;fillTimes()}}
+function wzPartyTxt(){return WZ.party+" "+(WZ.party===1?tw("person"):t("people"))}
+function wzDayName(d){var x=d===today()?tw("today"):d===addDays(today(),1)?tw("tomorrow"):parseD(d).toLocaleDateString(LOC[S.lang]||"it-IT",{weekday:"long"});return x.charAt(0).toUpperCase()+x.slice(1)}
+function wzSummary(withDay){var b=[h("button",{type:"button","aria-label":t("party"),text:wzPartyTxt(),onclick:function(){wzGo(1)}})];
+  if(withDay&&WZ.date)b.push(h("button",{type:"button","aria-label":t("date"),text:fmtDay(WZ.date),onclick:function(){wzGo(2)}}));
+  return h("div",{class:"wz-sum"},b)}
+function wzEvPic(e){var a=evImgs(e);return a.length?h("img",{src:"uploads/"+a[0],alt:"",loading:"lazy"}):null}
+function renderWiz(){
+  if(!el("wiz"))return;renderWizSide();
+  var on=wzOn();if(!on)return;
+  var body=el("wz-body"),st=WZ.step,pr=el("proposal");body.textContent="";
+  el("wz-back").hidden=st<2||st>4;el("wz-back-t").textContent=tw("back");
+  el("wz-n").textContent=st>4?"✓ "+tw("done"):tw("step",{n:st});
+  Array.prototype.forEach.call(document.querySelectorAll(".wz-bar i"),function(x,i){x.className=i<Math.min(st,4)?"on":""});
+  pr.hidden=st<4;
+  if(st===1){
+    body.append(h("h2",{class:"wz-q",text:tw("qParty")}));
+    var g=h("div",{class:"wz-grid"});
+    for(var n=1;n<=8;n++)(function(n){g.append(h("button",{type:"button",class:"wz-b"+(WZ.party===n&&!WZ.big?" sel":""),text:String(n),onclick:function(){WZ.party=n;WZ.big=false;wzSync();wzGo(2)}}))})(n);
+    g.append(h("button",{type:"button",class:"wz-b wide"+(WZ.big?" sel":""),text:tw("more"),onclick:function(){WZ.big=true;renderWiz()}}));
+    body.append(g);
+    if(WZ.big){
+      var sel=h("select",{id:"wz-big","aria-label":tw("morePick")});sel.append(h("option",{value:"",text:"—"}));
+      for(var m=9;m<=GUEST_MAX;m++)sel.append(h("option",{value:String(m),text:m+" "+t("people")}));
+      if(WZ.party>8)sel.value=String(WZ.party);
+      sel.addEventListener("change",function(){if(!this.value)return;WZ.party=+this.value;wzSync();wzGo(2)});
+      body.append(h("label",{},[tw("morePick"),sel]),h("p",{class:"small muted",text:tw("bigCall")}));
+    }
+    return;
+  }
+  if(st===2){
+    body.append(h("h2",{class:"wz-q",text:tw("qDay")}),wzSummary(false));
+    var list=h("div",{class:"wz-days"}),now=new Date(),shown=0;
+    for(var i=0;i<45&&shown<10;i++){
+      var d=addDays(today(),i),inf=dayInfo(d,WZ.party),live=inf.events.filter(function(e){return !e.cancelled});
+      if(inf.state==="closed"&&!live.length)continue;
+      var sl=slotsFor(d);if(d===today()&&sl.every(function(x){return at(d,x)<now}))continue;
+      shown++;
+      var svc={};inf.ok.forEach(function(c){svc[c.service]=1});
+      var avail=inf.state==="open",so=inf.state==="soldout"||!!soldOutEv(d);
+      var right=[h("span",{text:avail?(svc.lunch&&svc.dinner?tw("both"):svc.lunch?tw("onlyL"):tw("onlyD")):so?"":t("notAvail")})];
+      if(so)right.push(h("span",{class:"tg so",text:"Sold out"}));
+      if(avail&&inf.few)right.push(h("span",{class:"tg few",text:t("lastSeats")}));
+      if(avail&&inf.promo)right.push(h("span",{class:"tg pr",text:"−"+S.settings.discountPct+"%"}));
+      var left=[h("b",{text:wzDayName(d)}),h("span",{text:parseD(d).toLocaleDateString(LOC[S.lang]||"it-IT",{day:"numeric",month:"long"})})];
+      var kids=[h("span",{class:"dl"},left),h("span",{class:"dr"},right),h("span",{class:"chev","aria-hidden":"true",text:"›"}),live.length?h("span",{class:"evn",text:"✦ "+evTitle(live[0])}):null];
+      (function(d,ok){var b=h("button",{type:"button",class:"wz-d",onclick:function(){WZ.date=d;WZ.cal=false;wzSync();noteChange();wzGo(3)}},kids);if(!ok)b.disabled=true;list.append(b)})(d,avail||so);
+    }
+    body.append(list);
+    var closed=DAY_ORDER.filter(function(k){return !(WINDOWS[k]||[]).length}).map(function(k){var ref=new Date(2026,0,5+DAY_ORDER.indexOf(k));return ref.toLocaleDateString(LOC[S.lang]||"it-IT",{weekday:"long"})});
+    if(closed.length)body.append(h("p",{class:"small muted",text:tw("closedOn",{d:closed.join(", ")})}));
+    if(WZ.cal){body.append(CALNODE);renderCal()}
+    else body.append(h("button",{type:"button",class:"wz-link",text:tw("otherDate"),onclick:function(){WZ.cal=true;renderWiz();CALNODE.scrollIntoView({behavior:"smooth",block:"start"})}}));
+    return;
+  }
+  if(st===3){
+    var d3=WZ.date,inf3=dayInfo(d3,WZ.party);
+    body.append(h("h2",{class:"wz-q",text:tw("qTime")}),wzSummary(true));
+    inf3.events.filter(function(e){return !e.cancelled}).forEach(function(e){
+      var p=[e.price||"",e.priceKids?t("kidsPrice")+" "+e.priceKids:""].filter(Boolean).join(" · ");
+      body.append(h("div",{class:"wz-ev"},[wzEvPic(e),h("div",{class:"tx"},[h("b",{text:evTitle(e)}),p?h("span",{class:"small",text:p}):null,h("button",{type:"button",class:"wz-link",text:tw("details"),onclick:function(){openEvent(e)}})])]));
+    });
+    var soE=soldOutEv(d3);
+    if(soE)body.append(h("p",{class:"small wl-note"},[h("strong",{text:"Sold out · "+evTitle(soE)+". "}),wt("soText")]),h("button",{class:"btn so-btn",type:"button",text:wt("join"),onclick:function(){showWaitlist(soE)}}));
+    if(!inf3.ok.length){if(!soE)body.append(h("p",{class:"wz-msg",text:t("noTimes")}));body.append(h("button",{type:"button",class:"wz-link",text:tw("otherDay"),onclick:function(){wzGo(2)}}));return}
+    var msg=inf3.few?h("p",{class:"wz-msg few",text:tw("fewDay")}):(showFull(inf3.peak)?h("p",{class:"wz-msg",text:t("fullPct",{p:inf3.peak})}):null);
+    if(msg)body.append(msg);
+    ["lunch","dinner"].forEach(function(sv){
+      var l=inf3.ok.filter(function(c){return c.service===sv});if(!l.length)return;
+      body.append(h("div",{class:"wz-svc",text:t(sv)}));
+      body.append(h("div",{class:"wz-grid t3"},l.map(function(c){
+        var sub=c.discount?h("small",{class:"pr",text:"−"+c.discount+"%"}):(c.seatsLeft!=null&&c.seatsLeft<=15?h("small",{text:tw("few")}):null);
+        return h("button",{type:"button",class:"wz-b"+(WZ.time===c.time?" sel":""),onclick:function(){WZ.time=c.time;el("f-time").value=c.time;noteChange();showProposal(check(d3,c.time,WZ.party))}},[c.time,sub]);
+      })));
+    });
+    return;
+  }
+  if(st===4){body.append(h("h2",{class:"wz-q",text:tw("qData")}));return}
+  if(st>4&&!el("wz-new"))pr.append(h("button",{type:"button",id:"wz-new",class:"wz-link",text:tw("newB"),onclick:function(){S.lastBooked=null;WZ.time=null;pr.textContent="";wzGo(1)}}));
+}
+
+/* summary beside the steps (wide screens) / under them (phones): what is chosen so far, each line takes back to its step.
+   «Sala e tavolo» is the place kept for the coming seat choice (main rooms, wine bar, chef experience in the small room) */
+function renderWizSide(){
+  var sd=el("wz-side");if(!sd)return;sd.textContent="";var hs=el("hero-sub");if(hs)hs.textContent=tw("hero");
+  if(!wzOn())return;
+  var st=WZ.step,ph="+39 0481 090740";
+  function line(lbl,val,step){var done=!!val,b=h("button",{type:"button",class:"sd-l"+(done?" on":"")+(st===step?" cur":""),onclick:function(){if(step<=st||done)wzGo(step)}},[h("span",{class:"sd-k",text:lbl}),h("span",{class:"sd-v",text:val||tw("pick")})]);if(!done&&step>st)b.disabled=true;return b}
+  sd.append(h("div",{class:"sd-cap",text:tw("sideT")}));
+  sd.append(line(tw("sParty"),WZ.step>1||WZ.date?wzPartyTxt():"",1));
+  sd.append(line(tw("sDay"),WZ.date&&st>2?fmtDay(WZ.date):"",2));
+  sd.append(line(tw("sTime"),WZ.time&&st>3?WZ.time:"",3));
+  sd.append(h("div",{class:"sd-room"},[h("img",{src:"icone/sale-dall-alto.jpg",alt:"",loading:"lazy",width:"700",height:"685"}),h("div",{},[h("span",{class:"sd-k"},[tw("sRoom")+" ",h("em",{class:"sd-soon",text:tw("soonTag")})]),h("p",{text:tw("soon")})])]));
+  sd.append(h("ul",{class:"sd-perks"},[h("li",{text:tw("perk1")}),h("li",{text:tw("perk2")}),h("li",{text:tw("perk3")})]));
+  sd.append(h("p",{class:"sd-call"},[tw("call")+" ",h("a",{href:"tel:+390481090740",text:ph})]));
+}
+el("wz-back").addEventListener("click",function(){wzGo(Math.max(1,WZ.step-1))});
 
 /* ---------- events ---------- */
 var EVX={it:"Cancellato",en:"Cancelled",de:"Abgesagt",sl:"Odpovedano",nl:"Geannuleerd"};
@@ -3805,10 +4054,10 @@ el("mk-mail").addEventListener("click",function(){
   cmTab("camp");CM.view="new";cmRender();
 });
 
-function render(){try{if(S.view==="staff"){renderToday();renderWeek();renderPlanner();mbInfo();renderBlacklist();renderBoard();renderDay();renderClosures();renderEvAdmin();if(S.sp==="mkt"){mkLoad(false);cmTick()}}else{renderMine();renderEvents();renderCal();renderSlots()}}catch(e){dbStatus("Errore di visualizzazione: "+(e&&e.message))}}
+function render(){try{if(S.view==="staff"){renderToday();renderWeek();renderPlanner();mbInfo();renderBlacklist();renderBoard();renderDay();renderClosures();renderEvAdmin();if(S.sp==="mkt"){mkLoad(false);cmTick()}}else{renderMine();renderEvents();renderCal();renderSlots();renderWiz()}}catch(e){dbStatus("Errore di visualizzazione: "+(e&&e.message))}}
 setInterval(render,60000);
 window.DVOR_LOGIC={check:check,dinnerState:dinnerState,slotsFor:slotsFor,S:S};
-boot();
+boot();wzMode();
 })();
 </script>
 
