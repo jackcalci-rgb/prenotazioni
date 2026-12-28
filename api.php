@@ -1002,7 +1002,9 @@ switch ($op) {
       $manual = in_array($b['source'], ['phone', 'whatsapp', 'walkin'], true);
       if (!$manual) rateLimit('book', 12, 3600);
       /* event marked «Sold out» by the staff: no more bookings from the site, the guest joins the waiting list instead */
-      if (!$manual && dayClosed($b['date'])) fail('closed_day', 'Quel giorno siamo chiusi: scegli un altro giorno', 409);
+      /* closed day: refused for everyone (site, assistant, WhatsApp bot, any other client), whatever the source.
+         Only the staff area passes, when the staff adds a table by hand on purpose (staffOverride, sent by «+ Nuova» and the waiting list) */
+      if (dayClosed($b['date']) && !($staff && !empty($data['staffOverride']))) fail('closed_day', 'Quel giorno siamo chiusi: scegli un altro giorno', 409);
       if (!$manual && soldOutEvent($b['date'], $b['time'])) fail('sold_out', 'Questo evento è sold out: iscriviti alla lista d\'attesa', 409);
       $id = newId();
       /* guests are checked against the seats inside the transaction; the staff can always add a table by hand */
