@@ -210,6 +210,13 @@ Dall'area staff, ⚙ → **Assistente**: un pulsante lo spegne e lo riaccende. S
 
 Dall'area staff, ⚙ → **Regole e offerte → Orari settimanali**: una riga per giorno con gli orari di arrivo prenotabili, per esempio `12:00-15:00, 19:00-21:30` (vuoto = chiuso, ogni 30 minuti). Si salvano con «Salva regole e orari» in `settings/main.windows` e valgono subito per la pagina, per l'assistente e per il bot WhatsApp, che legge le stesse impostazioni. Finché non si salvano restano gli orari di sempre.
 
+## Chiudere una giornata (ferie, chiusure)
+
+- **Un giorno:** Calendario → apri il giorno → **Chiudi giornata** (si può scrivere un motivo, solo per voi) e conferma. Per riaprire: **Riapri la giornata**.
+- **Più giorni:** Calendario → **Chiudi giornate (ferie, chiusure)**: dal, al, motivo → **Chiudi questi giorni** e conferma. Sotto c'è l'elenco delle giornate chiuse in arrivo, ognuna con **Riapri**. Al massimo 62 giorni per volta.
+- **Cosa fa:** pranzo e cena spariscono dalla pagina di prenotazione e dall'assistente (il giorno risulta «Chiuso»), anche se c'è un evento che apre quel giorno. Il server rifiuta le nuove prenotazioni online e gli spostamenti dei clienti verso quel giorno (`closed_day`). Le prenotazioni già fatte restano: lo staff le vede nel giorno e avvisa gli ospiti se serve. Dallo staff («+ Nuova», ✎ Modifica) si può ancora aggiungere un tavolo a mano, con un avviso.
+- **Dove sta:** `overrides/<data>` con `day: true`, `state: "closed"` (così chi legge solo lo stato della cena la vede chiusa), `note`, `by`, `at`; se la cena era stata aperta o chiusa a mano, lo stato di prima è in `prev` e torna alla riapertura. Si legge senza login con `{"op":"getdoc","path":"overrides/AAAA-MM-GG"}`: è il controllo da fare per chi prenota da fuori (per esempio il bot WhatsApp).
+
 ## Modificare una prenotazione
 
 - **Staff:** ogni prenotazione, nel Calendario e in «Oggi», ha il tasto **✎ Modifica**. Si cambiano giorno, ora, persone, nome, telefono, email, lingua, menù, note e stato (anche per riattivare un'annullata). La finestra avvisa se si supera la capienza o se l'orario è fuori dagli arrivi online, ma lascia salvare. La casella «Avvisa l'ospite via email» manda la mail «Spostata» o «Modificata» con il calendario aggiornato; tolta la spunta, l'ospite non riceve nulla.

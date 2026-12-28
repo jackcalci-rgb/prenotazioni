@@ -108,6 +108,9 @@ function capFor(string $date, array $st): int {
   $seats = (int)$st['seats'] ?: 74; $pct = (int)($we ? $st['weekendPct'] : $st['weekdayPct']) ?: 100;
   return max(1, (int)round($seats * $pct / 100)) + (int)round($seats * (int)$st['overflowPct'] / 100);
 }
+/* «Chiudi giornata» (area staff): overrides/<date> with day = true closes lunch and dinner to new online bookings.
+   state stays «closed», so whatever reads only the dinner state also sees it closed. Bookings already made are not touched */
+function dayClosed(string $date): bool { $o = getDoc('overrides', $date); return !empty($o['day']); }
 /* call inside tx(): locks the day, then counts the guests at the table at that time */
 function seatsLeft(string $date, string $time, string $exceptId = ''): int {
   $pdo = db();
@@ -999,6 +1002,7 @@ switch ($op) {
       $manual = in_array($b['source'], ['phone', 'whatsapp', 'walkin'], true);
       if (!$manual) rateLimit('book', 12, 3600);
       /* event marked «Sold out» by the staff: no more bookings from the site, the guest joins the waiting list instead */
+      if (!$manual && dayClosed($b['date'])) fail('closed_day', 'Quel giorno siamo chiusi: scegli un altro giorno', 409);
       if (!$manual && soldOutEvent($b['date'], $b['time'])) fail('sold_out', 'Questo evento è sold out: iscriviti alla lista d\'attesa', 409);
       $id = newId();
       /* guests are checked against the seats inside the transaction; the staff can always add a table by hand */
@@ -1052,6 +1056,7 @@ switch ($op) {
       $more = (int)($new['party'] ?? 0) > (int)($old['party'] ?? 0);
       if (!$staff && ($new['status'] ?? '') !== 'cancelled' && ($moved || $back || $more)) {
         if ($new['date'] < date('Y-m-d') || strtotime($new['date'] . ' ' . $new['time']) < time()) return ['err' => 'bad_request'];
+        if (($moved || $back) && dayClosed((string)$new['date'])) return ['err' => 'closed_day'];
         if (seatsLeft($new['date'], $new['time'], $id) < (int)($new['party'] ?? 0)) return ['err' => 'slot_full'];
         if (soldOutEvent((string)$new['date'], (string)$new['time'])) return ['err' => 'sold_out'];
       }
@@ -1060,6 +1065,7 @@ switch ($op) {
     });
     if (isset($res['err'])) {
       if ($res['err'] === 'sold_out') fail('sold_out', 'Questo evento è sold out: iscriviti alla lista d\'attesa', 409);
+      if ($res['err'] === 'closed_day') fail('closed_day', 'Quel giorno siamo chiusi: scegli un altro giorno', 409);
       if ($res['err'] === 'slot_full') fail('slot_full', 'Non ci sono abbastanza posti a quell\'ora: scegli un altro orario', 409);
       if ($res['err'] === 'bad_request') fail('bad_request', 'Dati non validi: controlla data, ora e persone');
       if ($res['err'] === 'too_late') fail('too_late', 'Questa prenotazione non si può più modificare online: chiamaci al +39 0481 090740', 403);
