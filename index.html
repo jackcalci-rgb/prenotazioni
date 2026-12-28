@@ -2034,7 +2034,7 @@ async function manualBook(ev){
   var g=guests(d,"dinner")+p,pend=svcOf(tm)==="dinner"&&dinnerState(d)!=="confirmed"&&g<S.settings.minGuests;
   el("mb-save").disabled=true;m.textContent="Salvo…";
   try{
-    var r=await db.collection("bookings").add({date:d,time:tm,party:p,kids:k,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,pending:pend,marketing:el("mb-mkt").checked||undefined,feedbackOk:el("mb-fb").checked||undefined});
+    var r=await db.collection("bookings").add({date:d,time:tm,party:p,kids:k,name:name,phone:el("mb-phone").value.trim(),email:email,notes:el("mb-notes").value.trim(),lang:el("mb-lang").value,status:"active",offer:"",discount:0,menuCarta:0,menuTasting:0,eventTitle:"",createdBy:"",createdAt:new Date().toISOString(),source:src,sendMail:send,staffOverride:true,pending:pend,marketing:el("mb-mkt").checked||undefined,feedbackOk:el("mb-fb").checked||undefined});
     if(src==="walkin"&&d===today()&&r&&r.id)try{await db.doc("bookings/"+r.id).update({arrival:"in",arrivalAt:new Date().toISOString()})}catch(e){}
     m.textContent="✓ "+name+", "+fmtDay(d)+" alle "+tm+", "+p+" pers."+(k?" (di cui "+k+(k===1?" bambino":" bambini")+")":"")+" ("+SRC[src]+")"+(send?" · email inviata all'ospite":"");
     ["mb-name","mb-phone","mb-email","mb-notes"].forEach(function(k){el(k).value=""});el("mb-mkt").checked=false;el("mb-fb").checked=false;el("mb-party").value=2;el("mb-kids").value=0;
@@ -2889,7 +2889,7 @@ function wlGive(e,w){
     h("div",{class:"row"},[h("button",{class:"btn",type:"button",text:"Crea la prenotazione",onclick:async function(){
       var b=this;b.disabled=true;msg.textContent="Salvo…";
       try{await db.collection("bookings").add({date:e.date,time:el("wl-time").value,party:Math.max(1,+el("wl-party").value||1),name:w.name||"",phone:w.phone||"",email:w.email||"",lang:w.lang||"it",eventTitle:e.title_it||"",
-          notes:("Dalla lista d'attesa"+(w.notes?". "+w.notes:"")).slice(0,1000),source:"phone",status:"active",createdAt:new Date().toISOString(),sendMail:el("wl-mail").checked});
+          notes:("Dalla lista d'attesa"+(w.notes?". "+w.notes:"")).slice(0,1000),source:"phone",status:"active",createdAt:new Date().toISOString(),sendMail:el("wl-mail").checked,staffOverride:true});
         await db.doc("waitlist/"+w.id).update({status:"booked",bookedAt:new Date().toISOString()});
         d.close();el("ev-list-msg").textContent="Prenotazione creata per "+(w.name||"")+(el("wl-mail").checked&&w.email?": il cliente riceve l'email di conferma.":".");if(window.reloadData)reloadData();
       }catch(x){msg.textContent="Non salvato: "+(x&&(x.message||x.code)||"errore");b.disabled=false}}}),
