@@ -99,6 +99,7 @@ button.btn:disabled{opacity:.5;cursor:default}
 .s-building{background:var(--idle-bg);color:var(--idle)}
 .s-lastcall{background:var(--warn-bg);color:var(--warn)}
 .s-closed{background:var(--bad-bg);color:var(--bad)}
+.cl-box{border:1px solid var(--bad);border-radius:10px;padding:.6rem .8rem;background:var(--bad-bg)}.cl-box p{margin:0}
 .s-past{background:var(--idle-bg);color:var(--idle)}
 .pu-steps{margin:0;padding-left:1.2rem}
 .pu-banner{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;border:1px solid var(--gold);background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:.7rem 1rem;font-size:.9rem}
@@ -663,6 +664,19 @@ html.staff .cm-inbox{background:var(--card);border-radius:12px}
         <p class="small muted">Ogni prenotazione è un tavolo. Gli orari sono gli arrivi; "in sala" conta le persone sedute in quel momento (il tavolo resta 2 ore).</p>
       </div>
       <div class="card stack" id="dayview"></div>
+      <form class="card stack" id="closures" autocomplete="off">
+        <h2>Chiudi giornate (ferie, chiusure)</h2>
+        <p class="small muted">Chiude pranzo e cena alle nuove prenotazioni online. Le prenotazioni già fatte restano. Dallo staff si può ancora aggiungere un tavolo a mano. Per un giorno solo lascia vuota la data finale.</p>
+        <div class="row" style="align-items:flex-end">
+          <label>Dal<input type="date" id="cl-from" required></label>
+          <label>Al<input type="date" id="cl-to"></label>
+          <label>Motivo, per voi<input id="cl-note" placeholder="es. ferie" maxlength="60"></label>
+          <button class="btn" type="submit" id="cl-save">Chiudi questi giorni</button>
+        </div>
+        <p class="small" id="cl-info" aria-live="polite"></p><p class="small muted" id="cl-msg" aria-live="polite"></p>
+        <h3>Giornate chiuse in arrivo</h3>
+        <div id="cl-list" class="stack" style="gap:.4rem"></div>
+      </form>
       <div class="card stack">
         <div class="row" style="justify-content:space-between;align-items:center">
           <h2>Prossimi 14 giorni</h2>
@@ -1430,7 +1444,11 @@ function today(){return ymd(new Date())}
 
 /* ---------- core logic ---------- */
 function openingEvent(dateStr){return S.events.filter(function(e){return e.date===dateStr&&!e.cancelled&&(e.openLunch||e.openDinner)})[0]||null}
-function slotsFor(dateStr){
+/* «Chiudi giornata»: a closed day has no online arrival times at all (lunch and dinner), even with an event that opens it.
+   rawSlots() are the usual times, for the staff, who can still add a table by hand */
+function dayClosed(dateStr){return (S.closed||{})[dateStr]||null}
+function slotsFor(dateStr){return dayClosed(dateStr)?[]:rawSlots(dateStr)}
+function rawSlots(dateStr){
   var w=(WINDOWS[wd(dateStr)]||[]).slice(),ev=openingEvent(dateStr);
   if(ev){if(ev.openLunch)w.push(["12:00","15:00"]);if(ev.openDinner)w.push(["19:00","21:30"])}
   var seen={},out=[];w.forEach(function(x){for(var m=mins(x[0]);m<=mins(x[1]);m+=S.settings.stepMin||30){var k=hm(m);if(!seen[k]){seen[k]=1;out.push(k)}}});
@@ -1518,7 +1536,7 @@ function check(dateStr,time,party,now){
 function addAlternatives(r,now){
   var seen={};r.alternatives.forEach(function(a){seen[a.date+a.time]=1});
   var want=r.time?mins(r.time):20*60,svc=r.time?svcOf(r.time):"dinner";
-  for(var i=0;i<=10&&r.alternatives.length<3;i++){
+  for(var i=0;i<=35&&r.alternatives.length<3;i++){ // 35: after a closed period (ferie) the first open days are still found
     var d=addDays(r.date&&r.date>=today()?r.date:today(),i);var sl=slotsFor(d);if(!sl.length)continue;
     var cost=function(x){return svcOf(x)===svc?Math.abs(mins(x)-want):300+Math.abs(mins(x)-(svcOf(x)==="lunch"?13*60:20*60))};
     var cands=sl.slice().sort(function(a,b){return cost(a)-cost(b)});
@@ -1550,7 +1568,7 @@ function evDeepLink(){
   if(evSoldOut(e)){showWaitlist(e);return}
   var f=el("f-date");try{(f.closest("section,.card,form")||f).scrollIntoView({behavior:"smooth",block:"start"})}catch(_){}
 }
-function applyOverrides(q){var o={};q.docs.forEach(function(d){var x=d.data()||{};if(x.state)o[d.id]=x.state});S.overrides=o;render()}
+function applyOverrides(q){var o={},c={};q.docs.forEach(function(d){var x=d.data()||{};if(x.day)c[d.id]=x;else if(x.state)o[d.id]=x.state});S.overrides=o;S.closed=c;render()}
 function applySettings(d){S.settings=Object.assign({},DEFAULTS,d.exists?d.data():{});WINDOWS=goodWindows(S.settings.windows)||DEFAULT_WINDOWS;fillTimes();fillSettings();aiUI();render()}
 function dbStatus(t){var e=el("db-status");if(e)e.textContent=t}
 async function boot(){
@@ -1739,7 +1757,7 @@ async function book(c){
     if(S.view==="guest")try{if(window.dvorConversione)dvorConversione({persone:c.party,evento:bk.eventTitle})}catch(_){}
   }catch(e){
     /* someone else took the last seats a moment ago: reload and offer the alternatives */
-    if(e&&(e.code==="slot_full"||e.code==="sold_out")){if(window.reloadData)await reloadData();showProposal(check(c.date,c.time,c.party));return}
+    if(e&&(e.code==="slot_full"||e.code==="sold_out"||e.code==="closed_day")){if(window.reloadData)await reloadData();showProposal(check(c.date,c.time,c.party));return}
     el("b-msg").textContent=t("errSave");el("b-go").disabled=false}
 }
 /* hesitation: many changes, idle on the form, or the pointer leaving the page */
@@ -1934,7 +1952,8 @@ function weekView(body,mon){
     var d=addDays(mon,i),open=slotsFor(d).length>0,list=all.filter(function(b){return b.date===d});
     var card=h("button",{type:"button",class:"wkd"+(open||list.length?"":" off")+(d===today()?" today":"")});
     card.append(h("div",{class:"dt",text:parseD(d).toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"})}));
-    if(!open&&!list.length){card.append(h("div",{class:"small muted",text:"Riposo"}));card.disabled=true}
+    if(dayClosed(d))card.append(h("span",{class:"pill s-closed",style:"align-self:flex-start",text:"Chiuso"+(dayClosed(d).note?" · "+dayClosed(d).note:"")}));
+    if(!open&&!list.length){if(!dayClosed(d)){card.append(h("div",{class:"small muted",text:"Riposo"}));card.disabled=true}}
     else if(!list.length)card.append(h("div",{class:"small muted",text:"Nessuna prenotazione"}));
     else{
       card.append(h("div",{class:"tot",text:tp(tabsOf(list))}));
@@ -1957,6 +1976,7 @@ function dayPlan(body,d){
   var L=tabsOf(list.filter(function(b){return svcOf(b.time)==="lunch"})),D=tabsOf(list.filter(function(b){return svcOf(b.time)==="dinner"}));
   var peak=0;slotsFor(d).concat(list.map(function(b){return b.time})).forEach(function(x){peak=Math.max(peak,inRoomAt(d,x))});
   body.append(h("div",{class:"kpis"},[kpi(list.length,"tavoli"),kpi(L.p+D.p,"persone"),kidsSum(list)?kpi(kidsSum(list),"di cui bambini 6–11"):null,kpi(L.t+" · "+L.p,"pranzo: tavoli · persone"),kpi(D.t+" · "+D.p,"cena: tavoli · persone"),kpi(peak+"/"+cap,"massimo in sala")]));
+  if(dayClosed(d)&&!list.length){body.append(h("p",{class:"muted",text:"Giornata chiusa alle prenotazioni online"+(dayClosed(d).note?" ("+dayClosed(d).note+")":"")+". Per riaprirla usa «Riapri la giornata» qui sotto."}));return}
   if(!slotsFor(d).length&&!list.length){body.append(h("p",{class:"muted",text:"Giorno di riposo."}));return}
   var sizes={};list.forEach(function(b){var p=+b.party||0;sizes[p]=(sizes[p]||0)+1});
   var sk=Object.keys(sizes).sort(function(a,b){return a-b});
@@ -1992,15 +2012,16 @@ function plMove(n){if(S.plMode==="week")S.plRef=addDays(mondayOf(S.plRef||today(
 var SRC={phone:"📞 Telefono",whatsapp:"💬 WhatsApp",walkin:"🚶 Di persona"};
 function mbInfo(){
   var d=el("mb-date").value,tm=el("mb-time").value,p=+el("mb-party").value||0,info=el("mb-info");
-  var dl=el("mb-times");dl.textContent="";if(d)slotsFor(d).forEach(function(x){dl.append(h("option",{value:x}))});
+  var dl=el("mb-times");dl.textContent="";if(d)rawSlots(d).forEach(function(x){dl.append(h("option",{value:x}))});
   var bl=blFind({phone:el("mb-phone").value,email:el("mb-email").value}),pre=bl?"⚠ In lista nera: "+(bl.name||"")+", "+(bl.count||1)+" no show ("+(bl.dates||[]).join(", ")+"). ":"";
   if(!d){info.textContent=pre;return}
-  if(!slotsFor(d).length){info.textContent=pre+"⚠ Di solito è giorno di riposo. Puoi comunque registrarla.";return}
-  if(!tm){info.textContent=pre+"Orari di arrivo: "+slotsFor(d).join(", ");return}
+  if(dayClosed(d))pre+="⚠ Giornata chiusa alle prenotazioni online"+(dayClosed(d).note?" ("+dayClosed(d).note+")":"")+": puoi comunque registrarla. ";
+  if(!rawSlots(d).length){info.textContent=pre+"⚠ Di solito è giorno di riposo. Puoi comunque registrarla.";return}
+  if(!tm){info.textContent=pre+"Orari di arrivo: "+rawSlots(d).join(", ");return}
   var msg=[],used=inRoomAt(d,tm),busy=seatsUsedAt(d,tm),cap=capFor(d);
   msg.push("Alle "+tm+": "+used+" persone in sala, posti per questo orario "+busy+" su "+cap+".");
   if(busy+p>cap)msg.push("⚠ Con questo tavolo si supera la capienza ("+(busy+p)+" su "+cap+").");
-  if(slotsFor(d).indexOf(tm)<0)msg.push("⚠ Orario fuori dagli arrivi online.");
+  if(rawSlots(d).indexOf(tm)<0)msg.push("⚠ Orario fuori dagli arrivi online.");
   if(svcOf(tm)==="dinner"){var ds=dinnerState(d);if(ds==="building"||ds==="lastcall")msg.push("Cena: "+SLBL[ds]+" ("+guests(d,"dinner")+"/"+S.settings.minGuests+"). Contando questo tavolo: "+(guests(d,"dinner")+p)+".");else if(ds==="closed")msg.push("⚠ La cena di questo giorno risulta chiusa.")}
   info.textContent=pre+msg.join(" ");
 }
@@ -2034,13 +2055,14 @@ function openEdit(b){
 function edInfo(){
   if(!ED)return;var d=el("ed-date").value,tm=el("ed-time").value,p=+el("ed-party").value||0,info=el("ed-info"),em=el("ed-email").value.trim();
   el("ed-mail").disabled=!em;el("ed-mail-l").style.opacity=em?"":".5";
-  var dl=el("ed-times");dl.textContent="";if(d)slotsFor(d).forEach(function(x){dl.append(h("option",{value:x}))});
+  var dl=el("ed-times");dl.textContent="";if(d)rawSlots(d).forEach(function(x){dl.append(h("option",{value:x}))});
   if(!d||!/^\d\d:\d\d$/.test(tm)){info.textContent="";return}
   var keep=S.bookings;S.bookings=keep.filter(function(x){return x.id!==ED.id});
   try{
     var msg=[],busy=seatsUsedAt(d,tm),cap=capFor(d);
-    if(!slotsFor(d).length)msg.push("⚠ Di solito è giorno di riposo.");
-    else if(slotsFor(d).indexOf(tm)<0)msg.push("⚠ Orario fuori dagli arrivi online.");
+    if(dayClosed(d))msg.push("⚠ Giornata chiusa alle prenotazioni online"+(dayClosed(d).note?" ("+dayClosed(d).note+")":"")+".");
+    if(!rawSlots(d).length)msg.push("⚠ Di solito è giorno di riposo.");
+    else if(rawSlots(d).indexOf(tm)<0)msg.push("⚠ Orario fuori dagli arrivi online.");
     msg.push("Alle "+tm+" senza questo tavolo: "+busy+" posti occupati su "+cap+".");
     if(busy+p>cap)msg.push("⚠ Con questo tavolo si supera la capienza ("+(busy+p)+" su "+cap+").");
     if(svcOf(tm)==="dinner"&&dinnerState(d)==="closed")msg.push("⚠ La cena di questo giorno risulta chiusa.");
@@ -2485,9 +2507,10 @@ function renderBoard(){
   el("now-label").textContent="Ora: "+now.toLocaleString("it-IT",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
   el("lbl-min").textContent=S.settings.minGuests;
   for(var i=0;i<14;i++){
-    var d=addDays(today(),i),open=slotsFor(d).length>0;
+    var d=addDays(today(),i),open=slotsFor(d).length>0,cl=dayClosed(d);
     var btn=h("button",{class:"day"+(open?"":" closedday"),type:"button","aria-pressed":String(S.selDay===d)});
-    btn.append(h("div",{},[h("div",{text:fmtDay(d)}),!open?h("div",{class:"small muted",text:"Riposo"}):null]));
+    btn.append(h("div",{},[h("div",{text:fmtDay(d)}),cl?h("span",{class:"pill s-closed",text:"Chiuso"+(cl.note?" · "+cl.note:"")}):!open?h("div",{class:"small muted",text:"Riposo"}):null]));
+    if(cl)(function(day){btn.addEventListener("click",function(){S.selDay=day;render()})})(d);
     if(open){
       var lg=guests(d,"lunch"),dg=guests(d,"dinner"),ds=dinnerState(d,now);
       var lun=slotsFor(d).some(function(x){return svcOf(x)==="lunch"});
@@ -2510,6 +2533,7 @@ function renderDay(){
   needPast(d);
   box.append(h("div",{class:"row",style:"justify-content:space-between;align-items:center"},[h("h2",{text:fmtDay(d,true)}),ds!=="none"?h("span",{class:"pill s-"+ds,text:"Cena: "+SLBL[ds]}):null]));
   if(ro)box.append(h("p",{class:"small muted",text:S.pastFrom&&d>=S.pastFrom?"Giorno passato: solo consultazione.":S.pastErr?"Non riesco a caricare le prenotazioni passate: "+S.pastErr:"Carico le prenotazioni di questo giorno…"}));
+  if(!ro&&d>=today())closeBox(box,d);
   if(ds!=="none"&&ds!=="past"){
     var bt=h("div",{class:"row"},[
       h("button",{class:"btn small",type:"button",text:"Apri la cena comunque",onclick:function(){setOverride(d,"open")}}),
@@ -2550,10 +2574,81 @@ function renderDay(){
     }
   }
 }
+/* ---------- «Chiudi giornata»: one day or a range (ferie). Closes lunch and dinner to new bookings from the site, the assistant
+   and from whatever else reads the same data; bookings already made stay as they are. The staff can still add a table by hand ---------- */
+var CL_MAX=62;
+function clBookings(days){return S.bookings.filter(function(b){return active(b)&&days.indexOf(b.date)>=0})}
+function clDays(a,b){var out=[];if(!a||!b||b<a)return out;for(var d=a;d<=b&&out.length<=CL_MAX;d=addDays(d,1))out.push(d);return out}
+function clKeepTxt(n){return n?(n===1?"C'è 1 prenotazione già fatta: resta valida. Se serve, avvisa tu l'ospite.":"Ci sono "+n+" prenotazioni già fatte: restano valide. Se serve, avvisa tu gli ospiti."):"Nessuna prenotazione già fatta."}
+async function closeDays(days,note){
+  if(!db)throw new Error("database non collegato");
+  for(var i=0;i<days.length;i++){var d=days[i];if(dayClosed(d))continue;
+    var x={state:"closed",day:true,note:note||"",at:new Date().toISOString(),by:window.DVOR_MY_NAME||""};if(S.overrides[d])x.prev=S.overrides[d];
+    await db.doc("overrides/"+d).set(x)}
+  if(window.reloadData)await reloadData();
+}
+async function reopenDays(days){
+  if(!db)throw new Error("database non collegato");
+  for(var i=0;i<days.length;i++){var c=dayClosed(days[i]);if(!c)continue;
+    if(c.prev)await db.doc("overrides/"+days[i]).set({state:c.prev,at:new Date().toISOString()});else await db.doc("overrides/"+days[i]).delete()}
+  if(window.reloadData)await reloadData();
+}
+function clRun(btn,msgEl,p,done){btn.disabled=true;p.then(function(){if(msgEl)msgEl.textContent=done},function(e){btn.disabled=false;if(msgEl)msgEl.textContent="Non salvato: "+((e&&e.message)||e)})}
+/* in the day view of the calendar */
+function closeBox(box,d){
+  var cl=dayClosed(d),n=clBookings([d]).length,msg=h("span",{class:"small muted","aria-live":"polite"});
+  if(cl){
+    var rb=h("button",{class:"btn small",type:"button",text:"Riapri la giornata",onclick:function(){clRun(this,msg,reopenDays([d]),"Riaperta.")}});
+    box.append(h("div",{class:"cl-box stack"},[h("p",{},[h("span",{class:"pill s-closed",text:"Giornata chiusa"}),document.createTextNode(" Pranzo e cena non si prenotano online"+(cl.note?" · "+cl.note:"")+".")]),
+      h("p",{class:"small muted",text:clKeepTxt(n)+" Dallo staff («+ Nuova») si può ancora aggiungere un tavolo a mano."}),h("div",{class:"row",style:"align-items:center"},[rb,msg])]));
+    return;
+  }
+  if(!rawSlots(d).length)return;
+  var note=h("input",{placeholder:"Motivo, per voi (es. ferie)",style:"max-width:14rem","aria-label":"Motivo della chiusura"});
+  var cb=h("button",{class:"btn ghost small",type:"button",text:"Chiudi giornata",onclick:function(){var b=this;twoStep(b,"Confermi? Chiude pranzo e cena",function(){clRun(b,msg,closeDays([d],note.value.trim()),"Chiusa.")})}});
+  box.append(h("div",{class:"row",style:"align-items:center"},[cb,note,h("span",{class:"small muted",text:n?clKeepTxt(n):""}),msg]));
+}
+/* card in the Calendario: close several days at once and see the closed days to come */
+function renderClosures(){
+  var box=el("closures");if(!box)return;
+  var list=Object.keys(S.closed||{}).filter(function(d){return d>=today()}).sort(),groups=[];
+  list.forEach(function(d){var g=groups[groups.length-1],note=S.closed[d].note||"";if(g&&addDays(g.to,1)===d&&g.note===note){g.to=d;g.days.push(d)}else groups.push({from:d,to:d,note:note,days:[d]})});
+  var ul=el("cl-list");ul.textContent="";
+  if(!groups.length)ul.append(h("p",{class:"small muted",text:"Nessuna giornata chiusa in arrivo."}));
+  groups.forEach(function(g){
+    var m=h("span",{class:"small muted","aria-live":"polite"}),n=clBookings(g.days).length;
+    ul.append(h("div",{class:"row cl-row",style:"align-items:center"},[
+      h("span",{class:"pill s-closed",text:"Chiuso"}),
+      h("b",{text:g.from===g.to?fmtDay(g.from,true):"da "+fmtDay(g.from,true)+" a "+fmtDay(g.to,true)}),
+      g.note?h("span",{class:"small",text:g.note}):null,
+      n?h("span",{class:"small muted",text:n+(n===1?" prenotazione già fatta":" prenotazioni già fatte")}):null,
+      h("button",{class:"btn ghost small",type:"button",text:g.days.length>1?"Riapri questi "+g.days.length+" giorni":"Riapri",onclick:function(){clRun(this,m,reopenDays(g.days),"Riaperti.")}}),m]));
+  });
+}
+function clInfo(){
+  var a=el("cl-from").value,b=el("cl-to").value||a,info=el("cl-info");if(!a){info.textContent="";return}
+  if(b<a){info.textContent="⚠ La data finale è prima di quella iniziale.";return}
+  if(a<today()){info.textContent="⚠ La data iniziale è già passata.";return}
+  var days=clDays(a,b);if(days.length>CL_MAX){info.textContent="⚠ Al massimo "+CL_MAX+" giorni per volta.";return}
+  var open=days.filter(function(d){return rawSlots(d).length&&!dayClosed(d)});
+  info.textContent=(open.length?"Si chiudono "+open.length+(open.length===1?" giorno":" giorni")+" di apertura, pranzo e cena"+(open.length<days.length?" (i giorni di riposo in mezzo restano chiusi anche se un evento li aprisse).":"."):"In questo periodo non c'è nessun giorno aperto da chiudere.")+" "+clKeepTxt(clBookings(days).length);
+}
+function clSubmit(ev){
+  ev.preventDefault();var a=el("cl-from").value,b=el("cl-to").value||a,btn=el("cl-save"),msg=el("cl-msg");
+  if(!a||b<a||a<today()){clInfo();return}
+  var days=clDays(a,b);if(days.length>CL_MAX){clInfo();return}
+  var open=days.filter(function(d){return rawSlots(d).length&&!dayClosed(d)}).length;if(!open){clInfo();return}
+  days=days.filter(function(d){return !dayClosed(d)});
+  twoStep(btn,"Confermi? Chiude "+open+(open===1?" giorno":" giorni"),function(){
+    closeDays(days,el("cl-note").value.trim()).then(function(){btn.disabled=false;btn.textContent="Chiudi questi giorni";msg.textContent="Fatto: "+open+(open===1?" giorno di apertura chiuso.":" giorni di apertura chiusi.");el("cl-from").value=el("cl-to").value="";clInfo()},
+      function(e){btn.disabled=false;btn.textContent="Chiudi questi giorni";msg.textContent="Non salvato: "+((e&&e.message)||e)});
+  });
+}
 async function setOverride(d,state){
   if(!db)return;
   try{if(state)await db.doc("overrides/"+d).set({state:state,at:new Date().toISOString()});else await db.doc("overrides/"+d).delete()}catch(e){}
 }
+el("closures").addEventListener("submit",clSubmit);["cl-from","cl-to"].forEach(function(k){el(k).addEventListener("input",clInfo);el(k).addEventListener("change",clInfo)});
 el("mb-form").addEventListener("submit",manualBook);["mb-date","mb-time","mb-party","mb-phone","mb-email"].forEach(function(k){el(k).addEventListener("input",mbInfo)});el("mb-date").value=today();
 el("pl-week").addEventListener("click",function(){S.plMode="week";render()});el("pl-day").addEventListener("click",function(){S.plMode="day";S.plRef=S.selDay||S.plRef||today();render()});
 el("pl-prev").addEventListener("click",function(){plMove(-1)});el("pl-next").addEventListener("click",function(){plMove(1)});el("pl-today").addEventListener("click",function(){S.plRef=today();S.selDay=today();render()});
@@ -2615,7 +2710,7 @@ function renderCal(){
     var kids=[h("span",{class:"n",text:String(dn)})];
     var liveEv=inf.events.filter(function(e){return !e.cancelled});
     if(inf.events.length)kids.push(h("span",{class:"tag ev-dot",text:(liveEv.length?"✦ ":"✕ ")+evTitle(liveEv[0]||inf.events[0])+(liveEv.length?"":" · "+(EVX[S.lang]||EVX.it))}));
-    if(inf.state==="closed"&&!liveEv.length)kids.push(h("span",{class:"tag",text:t("closed")}));
+    if(inf.state==="closed"&&(!liveEv.length||dayClosed(d)))kids.push(h("span",{class:"tag",text:t("closed")}));
     if(inf.state==="full")kids.push(h("span",{class:"tag long",text:t("notAvail")}));
     if(inf.state==="soldout"||(inf.state!=="past"&&soldOutEv(d)))kids.push(h("span",{class:"tag so",text:"Sold out"}));
     if(inf.state==="open"&&inf.promo)kids.push(h("span",{class:"tag promo",text:"−"+S.settings.discountPct+"%"}));
@@ -3648,7 +3743,7 @@ el("mk-mail").addEventListener("click",function(){
   cmTab("camp");CM.view="new";cmRender();
 });
 
-function render(){try{if(S.view==="staff"){renderToday();renderWeek();renderPlanner();mbInfo();renderBlacklist();renderBoard();renderDay();renderEvAdmin();if(S.sp==="mkt"){mkLoad(false);cmTick()}}else{renderMine();renderEvents();renderCal();renderSlots()}}catch(e){dbStatus("Errore di visualizzazione: "+(e&&e.message))}}
+function render(){try{if(S.view==="staff"){renderToday();renderWeek();renderPlanner();mbInfo();renderBlacklist();renderBoard();renderDay();renderClosures();renderEvAdmin();if(S.sp==="mkt"){mkLoad(false);cmTick()}}else{renderMine();renderEvents();renderCal();renderSlots()}}catch(e){dbStatus("Errore di visualizzazione: "+(e&&e.message))}}
 setInterval(render,60000);
 window.DVOR_LOGIC={check:check,dinnerState:dinnerState,slotsFor:slotsFor,S:S};
 boot();
