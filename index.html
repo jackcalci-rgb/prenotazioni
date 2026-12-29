@@ -3008,7 +3008,8 @@ function tavOpen(){
   if(d.showModal)d.showModal();else d.setAttribute("open","");
 }
 addEventListener("message",function(e){
-  if(e.origin!==location.origin||!e.data||e.data.tipo!=="dvor-tavolo")return;
+  var fr=el("tavdlg")&&el("tavdlg").querySelector("iframe");
+  if(!fr||e.source!==fr.contentWindow||!e.data||e.data.tipo!=="dvor-tavolo")return; /* only our own 3D page */
   var v=e.data;WZ.tav={key:tavKey(),enoteca:!!v.enoteca,tavoli:(v.tavoli||[]).map(Number).filter(function(n){return n>0}).slice(0,10),sala:String(v.sala||"").slice(0,40)};
   var d=el("tavdlg");setTimeout(function(){if(d&&d.open)d.close()},700);renderWiz();
 });

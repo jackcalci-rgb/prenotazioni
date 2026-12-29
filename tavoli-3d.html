@@ -2127,7 +2127,7 @@ footer.confermato #scelta-titolo { color: var(--verde); }
     if (INCORPORATA) {
       var sc = scelta;
       parent.postMessage({ tipo: 'dvor-tavolo', enoteca: !!sc.enoteca, tavoli: sc.enoteca ? [] : sc.tavoli.map(function (x) { return x.n; }),
-        sala: sc.enoteca ? 'Enoteca' : sc.tavoli[0].sala }, location.origin);
+        sala: sc.enoteca ? 'Enoteca' : sc.tavoli[0].sala }, '*'); // solo numeri di tavolo, nulla di riservato: la pagina controlla che arrivi dalla sua pianta
     }
     aggiornaPannello();
     ridisegna();
