@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Osteria Dvor · Scegli il tuo tavolo</title>
+<style>
+:root {
+  --verde: #00463c;
+  --verde-chiaro: #e6f5c8;
+  --carta: #f7f1e5;
+  --inchiostro: #1f1a15;
+  --tenue: #6b6055;
+  --bordo: #d9cfbd;
+  --libero: #9c1f42;
+  --occupato: #b3aa9b;
+  --scelto: #12b877;
+  --sfondo-scena: #2f231b;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--inchiostro);
+  background: var(--sfondo-scena);
+  overflow: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #ffb300; outline-offset: 2px; }
+
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* ---------- barra in alto ---------- */
+header {
+  background: var(--verde);
+  color: #fff;
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.titolo h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: 0.01em; }
+.titolo p { margin: 2px 0 0; color: var(--verde-chiaro); font-size: 16px; }
+.persone { display: flex; align-items: center; gap: 10px; }
+.persone span { font-size: 16px; color: var(--verde-chiaro); }
+.seg { display: flex; gap: 6px; }
+.seg button {
+  min-width: 48px; min-height: 44px; padding: 0 12px;
+  border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.55);
+  background: transparent; color: #fff; font-weight: 700; font-size: 17px;
+}
+.seg button[aria-pressed="true"] { background: var(--verde-chiaro); border-color: var(--verde-chiaro); color: var(--verde); }
+
+/* ---------- scena ---------- */
+#scena { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--sfondo-scena); }
+#scena canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+#etichette { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.et { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; user-select: none; -webkit-user-select: none; }
+.et-num {
+  font-weight: 800; font-size: 13px; line-height: 1; color: #fff;
+  text-shadow: 0 0 3px rgba(40, 0, 12, 0.95), 0 0 2px rgba(40, 0, 12, 0.95), 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.et-num.occupato { color: #4d4841; text-shadow: 0 0 3px #fff, 0 0 2px #fff; font-weight: 700; }
+.et-num.scelto { color: #fff; text-shadow: 0 0 3px #003d26, 0 0 2px #003d26, 0 1px 1px #003d26; }
+.et-sala {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+  color: #fff6e6; text-shadow: 0 1px 3px rgba(30, 15, 5, 0.9), 0 0 2px rgba(30, 15, 5, 0.9);
+}
+.et-sala.scura { color: #5d554b; text-shadow: 0 0 3px #fff; }
+.et-nota {
+  white-space: pre; text-align: center; font-size: 11px; line-height: 1.25; font-weight: 600;
+  color: #fff6e6; background: rgba(30, 20, 14, 0.82); padding: 4px 8px; border-radius: 8px;
+}
+.et-scelta {
+  background: var(--scelto); color: #00301f; font-weight: 800; font-size: 15px;
+  padding: 6px 12px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  border: 2px solid #fff;
+}
+.et-scelta::after {
+  content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -6px;
+  border: 6px solid transparent; border-top-color: #fff; border-bottom: 0;
+}
+
+.sovra { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; }
+#sale { left: 10px; top: 10px; right: 10px; }
+#viste { right: 10px; bottom: 10px; }
+.chip {
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--bordo); background: rgba(255, 252, 245, 0.94);
+  color: var(--inchiostro); font-weight: 600; font-size: 15px;
+  box-shadow: 0 1px 4px rgba(60, 40, 20, 0.18);
+}
+.chip[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #fff; }
+
+#avviso {
+  position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%);
+  width: max-content; max-width: min(92%, 520px);
+  background: #2b211a; color: #fff; padding: 12px 16px; border-radius: 12px;
+  font-size: 16px; line-height: 1.35; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s;
+}
+#avviso.visibile { opacity: 1; visibility: visible; }
+#avviso.info { background: var(--verde); }
+
+#errore {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; background: var(--carta);
+}
+#errore p { max-width: 34ch; margin: 0; font-size: 18px; }
+
+/* ---------- pannello in basso ---------- */
+footer {
+  background: var(--carta);
+  border-top: 1px solid var(--bordo);
+  padding: 12px 16px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+}
+#scelta-titolo { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+#scelta-info { margin: 2px 0 0; color: var(--tenue); font-size: 16px; }
+#conferma {
+  min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0;
+  background: var(--verde); color: #fff; font-weight: 700; font-size: 17px;
+}
+#conferma:disabled { background: #cfc7b8; color: #7a7166; cursor: not-allowed; }
+.nota {
+  grid-column: 1 / -1; margin: 0; color: var(--tenue); font-size: 14px;
+  display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center;
+}
+.nota i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+footer.confermato { background: #e3f6ea; }
+footer.confermato #scelta-titolo { color: var(--verde); }
+
+.solo-lettori {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  header { padding: 8px 12px; }
+  .titolo h1 { font-size: 18px; }
+  .persone { width: 100%; justify-content: space-between; }
+  .seg button { min-width: 56px; }
+  footer { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  #conferma { width: 100%; }
+  .chip { padding: 0 12px; }
+  .et-num { font-size: 12px; }
+  .et-sala { font-size: 11px; }
+  .et-scelta { font-size: 13px; padding: 4px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="titolo">
+      <h1>Osteria Dvor · Scegli il tuo tavolo</h1>
+      <p id="quando">&nbsp;</p>
+    </div>
+    <div class="persone" role="group" aria-label="Numero di persone">
+      <span>Persone</span>
+      <div class="seg" id="persone">
+        <button type="button" data-n="2" aria-pressed="true">2</button>
+        <button type="button" data-n="4" aria-pressed="false">4</button>
+        <button type="button" data-n="6" aria-pressed="false">6</button>
+        <button type="button" data-n="8" aria-pressed="false">8</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="scena" aria-label="Vista 3D delle sale">
+    <div id="etichette" aria-hidden="true"></div>
+    <div class="sovra" id="sale" role="group" aria-label="Vai alla sala">
+      <button type="button" class="chip" data-sala="interna">Sala interna</button>
+      <button type="button" class="chip" data-sala="grande">Sala grande</button>
+      <button type="button" class="chip" data-sala="enoteca">Enoteca</button>
+    </div>
+    <div class="sovra" id="viste" role="group" aria-label="Tipo di vista">
+      <button type="button" class="chip" data-vista="3d" aria-pressed="true">Vista 3D</button>
+      <button type="button" class="chip" data-vista="alto" aria-pressed="false">Dall'alto</button>
+    </div>
+    <div id="avviso" role="status" aria-live="polite"></div>
+    <div id="errore"><p id="errore-testo"></p></div>
+    <!-- elenco per tastiera e lettori di schermo -->
+    <div class="solo-lettori" id="elenco" role="group" aria-label="Elenco dei tavoli"></div>
+  </main>
+
+  <footer id="pannello">
+    <div>
+      <p id="scelta-titolo">Tocca un tavolo libero per sceglierlo</p>
+      <p id="scelta-info">Ruota la sala con un dito, allarga con due.</p>
+    </div>
+    <button type="button" id="conferma" disabled>Conferma tavolo</button>
+    <p class="nota">
+      <span><i style="background:var(--libero)"></i>Libero</span>
+      <span><i style="background:var(--occupato)"></i>Occupato</span>
+      <span><i style="background:var(--scelto)"></i>Scelto</span>
+      <span id="nota-prova">Anteprima: tavoli occupati di esempio</span>
+    </p>
+  </footer>
+</div>
+
+<noscript><p style="padding:24px">Per vedere la sala in 3D serve JavaScript attivo.</p></noscript>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var scena = document.getElementById('scena');
+  var strato = document.getElementById('etichette');
+
+  function mostraErrore(testo) {
+    document.getElementById('errore-testo').textContent = testo;
+    document.getElementById('errore').style.display = 'flex';
+  }
+
+  if (typeof THREE === 'undefined' || !THREE.OrbitControls) {
+    mostraErrore('Non riesco a caricare la vista 3D. Controlla la connessione e ricarica la pagina.');
+    return;
+  }
+
+  // i colori scritti in esadecimale sono sRGB (senza questo la scena esce slavata)
+  if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+
+  var MOTO_RIDOTTO = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // =====================================================================
+  // 1. DATI DELLA PIANTA (metri; x pianta -> x 3D, y pianta -> z 3D)
+  //    Copiati da booking/tavoli/disposizione-tavoli.html
+  // =====================================================================
+  var EDIFICIO = { x: 0, y: 0, w: 14.1, h: 16.6 };
+
+  // [x, y, w, h, tipo]
+  var rooms = [
+    [0.6, 0.5, 3.3, 6.35, 'serv'], [4.3, 0.5, 3.9, 5.45, 'serv'], [9.15, 0.5, 4.3, 5.4, 's1'], [8.0, 6.2, 5.45, 4.15, 'sala'],
+    [4.6, 6.2, 1.3, 4.15, 'dist'], [6.05, 6.2, 1.65, 2.0, 'dist'], [6.05, 8.35, 1.65, 2.0, 'serv'],
+    [0.6, 7.25, 1.3, 1.3, 'wc'], [0.6, 8.7, 1.3, 1.3, 'wc'], [2.0, 7.25, 1.9, 2.75, 'wc'],
+    [0.6, 10.4, 3.7, 5.6, 'en'], [4.8, 10.6, 2.8, 5.4, 's2'], [7.6, 10.85, 0.4, 5.05, 's2'], [8.0, 10.85, 5.45, 5.05, 's2']
+  ];
+  // aperture (porte e passaggi) nei muri
+  var ops = [
+    [5.0, 0, 1.6, 0.5], [3.9, 1.0, 0.4, 0.97], [3.9, 4.6, 0.4, 0.8], [3.9, 9.25, 0.7, 0.9], [5.9, 8.4, 0.15, 0.7], [7.7, 6.7, 0.3, 0.9],
+    [1.9, 7.5, 0.1, 0.7], [1.9, 9.1, 0.1, 0.7], [4.85, 10.35, 0.9, 0.25], [4.3, 12.3, 0.5, 1.8], [6.1, 5.95, 0.8, 0.25], [10.9, 5.9, 1.15, 0.3],
+    [8.3, 10.35, 2.2, 0.5], [11.35, 10.35, 2.0, 0.5], [13.45, 7.6, 0.65, 1.4], [10.85, 0, 0.9, 0.5], [5.6, 16.0, 1.2, 0.6]
+  ];
+  // finestre [x, y, w, h]
+  var wins = [
+    [0, 3.8, 0.6, 0.86], [0, 7.6, 0.6, 0.6], [0, 9.05, 0.6, 0.6], [0, 11.6, 0.6, 1.2], [0, 13.9, 0.6, 1.2],
+    [13.45, 1.6, 0.65, 0.85], [13.45, 13.6, 0.65, 0.88], [8.6, 15.9, 1.15, 0.7], [12.0, 15.9, 1.15, 0.7]
+  ];
+  // ante delle porte delle sale: [cardine x, y, fine anta x, y]
+  var doors = [
+    [10.85, 0, 10.85, -0.9], [4.85, 10.35, 4.85, 9.45], [14.1, 7.6, 15.5, 7.6], [5.6, 16.6, 5.6, 17.8], [3.9, 10.15, 3.0, 10.15]
+  ];
+  // bancone del bar: M8.9 6.7 H11.1 V7.3 H9.5 V9.9 H8.9 Z  -> due blocchi
+  var bancone = [[8.9, 6.7, 2.2, 0.6], [8.9, 7.3, 0.6, 2.6]];
+  // scaffali dei vini in enoteca
+  var scaffali = [[0.8, 10.45, 3.3, 0.3], [0.8, 15.65, 3.3, 0.3]];
+
+  var D = 0.7; // lato del tavolo
+
+  // tavoli da due: o='v' sedie a sinistra/destra, o='h' sedie sopra/sotto
+  var TB = [];
+  [0.7, 1.65, 2.6, 3.55, 4.5].forEach(function (y, i) { TB.push({ n: i + 1, x: 9.6, y: y, o: 'v', sala: 'Sala interna' }); });
+  [0.95, 2.15, 3.35, 4.55].forEach(function (y, i) { TB.push({ n: i + 6, x: 12.3, y: y, o: 'v', sala: 'Sala interna' }); });
+  // sala grande come nelle foto: tavoli separati in tre colonne, con i passaggi in mezzo
+  var YG = [11.3, 12.5, 13.7, 14.9];
+  YG.forEach(function (y, i) { TB.push({ n: 10 + i, x: 7.45, y: y, o: 'v', sala: 'Sala grande' }); });
+  YG.forEach(function (y, i) { TB.push({ n: 14 + i, x: 9.85, y: y, o: 'v', sala: 'Sala grande' }); });
+  // nella terza colonna il posto in fondo è della stufa
+  YG.slice(0, 3).forEach(function (y, i) { TB.push({ n: 18 + i, x: 12.3, y: y, o: 'v', sala: 'Sala grande' }); });
+  TB.sort(function (a, b) { return a.n - b.n; });
+
+  // enoteca: 4 tavoli sempre uniti, un tavolo lungo da 8
+  var EN = [11.5, 12.2, 12.9, 13.6].map(function (y) { return { x: 2.1, y: y, o: 'v' }; });
+
+  // file in cui i tavoli si possono unire (nell'ordine in cui stanno in sala)
+  var FILE = [
+    [1, 2, 3, 4, 5],
+    [6, 7, 8, 9],
+    [10, 11, 12, 13],
+    [14, 15, 16, 17],
+    [18, 19, 20]
+  ];
+
+  // disponibilità inventata
+  // dati dalla pagina prenotazioni (tavoli-3d.html?p=4&q=Sabato+9+gennaio+·+cena&occ=2,5,11)
+  var PAR = new URLSearchParams(location.search);
+  var INCORPORATA = window.parent !== window;
+  var QUANDO = PAR.get('q') || '';
+  var OCCUPATI = (PAR.get('occ') || '').split(',').map(Number).filter(function (n) { return n > 0; });
+  if (!PAR.has('occ')) OCCUPATI = [2, 3, 8, 11, 19];
+  document.getElementById('quando').textContent = QUANDO || 'Scegli il tavolo che preferisci';
+  if (INCORPORATA) document.querySelector('header h1').hidden = true;
+
+  // =====================================================================
+  // 2. SCENA, LUCI, CAMERA
+  // =====================================================================
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) {
+    mostraErrore('Il tuo browser non riesce a mostrare la vista 3D. Per prenotare chiamaci o scrivici: scegliamo noi il tavolo migliore.');
+    return;
+  }
+  var piccolo = Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; // le ombre si ricalcolano solo quando si sposta un tavolo
+  renderer.domElement.setAttribute('aria-label', 'Sale in 3D: trascina per ruotare, tocca un tavolo per sceglierlo');
+  scena.insertBefore(renderer.domElement, scena.firstChild);
+
+  var SFONDO = 0x2f231b; // sera: fuori è buio, dentro la luce è calda
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(SFONDO);
+
+  var camera = new THREE.PerspectiveCamera(36, 1, 0.5, 200);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = false;
+  controls.minDistance = 4;
+  controls.maxDistance = 70;
+  controls.minPolarAngle = 0.01;
+  controls.maxPolarAngle = Math.PI * 0.44;
+  controls.zoomSpeed = 0.9;
+  controls.rotateSpeed = 0.7;
+  controls.screenSpacePanning = false;
+
+  // luce calda da lampade: niente azzurro
+  scene.add(new THREE.HemisphereLight(0xffe6c0, 0xa08060, 0.8));
+  var sole = new THREE.DirectionalLight(0xffd9a6, 0.6);
+  sole.position.set(1.5, 16, 15.5);
+  sole.target.position.set(7, 0, 8.3);
+  sole.castShadow = true;
+  sole.shadow.mapSize.set(piccolo ? 1024 : 2048, piccolo ? 1024 : 2048);
+  sole.shadow.camera.left = -12; sole.shadow.camera.right = 12;
+  sole.shadow.camera.top = 12; sole.shadow.camera.bottom = -12;
+  sole.shadow.camera.near = 1; sole.shadow.camera.far = 40;
+  sole.shadow.bias = -0.0008;
+  sole.shadow.radius = 3;
+  scene.add(sole, sole.target);
+
+  // =====================================================================
+  // 3. PICCOLI AIUTI PER LA GEOMETRIA
+  // =====================================================================
+  function lambert(colore, extra) {
+    var o = extra || {};
+    o.color = colore;
+    return new THREE.MeshLambertMaterial(o);
+  }
+  // materiali condivisi che prendono il colore dai vertici: pochi disegni anche con tanti oggetti
+  var matVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+  var matLuce = new THREE.MeshBasicMaterial({ vertexColors: true }); // parti che fanno luce
+
+  // un parallelepipedo dalla pianta: x,y,w,h in pianta, da y0 a y1 in altezza
+  function blocco(x, y, w, h, y0, y1, mat, ombra) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, h), mat);
+    m.position.set(x + w / 2, (y0 + y1) / 2, y + h / 2);
+    m.castShadow = ombra !== false;
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+
+  // tanti parallelepipedi uguali di materiale in un colpo solo
+  function blocchi(rects, y0, y1, mat, ombra) {
+    if (!rects.length) return null;
+    var im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, rects.length);
+    var m4 = new THREE.Matrix4();
+    rects.forEach(function (r, i) {
+      m4.makeScale(r[2], y1 - y0, r[3]);
+      m4.setPosition(r[0] + r[2] / 2, (y0 + y1) / 2, r[1] + r[3] / 2);
+      im.setMatrixAt(i, m4);
+    });
+    im.castShadow = ombra !== false;
+    im.receiveShadow = true;
+    scene.add(im);
+    return im;
+  }
+
+  // unisce più pezzi in una sola geometria, con un gruppo per ogni materiale
+  // pezzi: [{ g: geometria, m: indice materiale, c: colore, x, y, z }]
+  var colTmp = new THREE.Color();
+  function unisci(pezzi) {
+    pezzi = pezzi.slice().sort(function (a, b) { return a.m - b.m; });
+    var pos = [], nor = [], uv = [], col = [], gruppi = [], inizio = 0, corrente = -1;
+    pezzi.forEach(function (p) {
+      var g = p.g.index ? p.g.toNonIndexed() : p.g.clone();
+      if (p.x || p.y || p.z) g.translate(p.x || 0, p.y || 0, p.z || 0);
+      var a = g.attributes.position.array, b = g.attributes.normal.array;
+      var u = g.attributes.uv ? g.attributes.uv.array : null, n = a.length / 3;
+      if (p.m !== corrente) {
+        if (corrente >= 0) gruppi.push([inizio, pos.length / 3 - inizio, corrente]);
+        inizio = pos.length / 3;
+        corrente = p.m;
+      }
+      var cg = (p.c === undefined && g.attributes.color) ? g.attributes.color.array : null;
+      colTmp.set(p.c === undefined ? 0xffffff : p.c);
+      for (var i = 0; i < n; i++) {
+        pos.push(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]);
+        nor.push(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]);
+        uv.push(u ? u[i * 2] : 0, u ? u[i * 2 + 1] : 0);
+        if (cg) col.push(cg[i * 3], cg[i * 3 + 1], cg[i * 3 + 2]); else col.push(colTmp.r, colTmp.g, colTmp.b);
+      }
+      g.dispose();
+    });
+    if (corrente >= 0) gruppi.push([inizio, pos.length / 3 - inizio, corrente]);
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    gruppi.forEach(function (gr) { out.addGroup(gr[0], gr[1], gr[2]); });
+    return out;
+  }
+  // scatola con la base a quota y
+  function sc(w, h, d, x, y, z, m, c) { return { g: new THREE.BoxGeometry(w, h, d), m: m, c: c, x: x, y: y + h / 2, z: z }; }
+  // cilindro con la base a quota y
+  function ci(r1, r2, h, x, y, z, m, c, lati) {
+    return { g: new THREE.CylinderGeometry(r1, r2, h, lati || 10), m: m, c: c, x: x, y: y + h / 2, z: z };
+  }
+  // rettangolo piatto da 4 punti [x,y,z] in senso antiorario visti dal lato che si vede
+  function quad(P, m, c, uvs) {
+    uvs = uvs || [[0, 0], [1, 0], [1, 1], [0, 1]];
+    var pos = [], uv = [];
+    [0, 1, 2, 0, 2, 3].forEach(function (i) { pos.push(P[i][0], P[i][1], P[i][2]); uv.push(uvs[i][0], uvs[i][1]); });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return { g: g, m: m, c: c };
+  }
+
+  // =====================================================================
+  // 4. TEXTURE DISEGNATE AL VOLO (nessuna immagine esterna)
+  // =====================================================================
+  var seme = 7;
+  function caso() { seme = (seme * 16807) % 2147483647; return seme / 2147483647; }
+  function tela(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function texDa(c, ripeti) {
+    var t = new THREE.CanvasTexture(c);
+    if (ripeti) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return t;
+  }
+
+  // parquet laminato color miele, a doghe
+  function texParquet() {
+    var c = tela(512, 512), g = c.getContext('2d');
+    var toni = ['#b07a45', '#a46f3c', '#bb864f', '#996635', '#ad7641', '#c08c55', '#a06a39'];
+    var righe = 12, hr = 512 / righe, lung = 256;
+    for (var r = 0; r < righe; r++) {
+      var sfalsa = (r % 3) * 85;
+      for (var x = -lung; x < 512; x += lung) {
+        g.fillStyle = toni[Math.floor(caso() * toni.length)];
+        g.fillRect(x + sfalsa, r * hr, lung, hr);
+        g.strokeStyle = 'rgba(70,35,10,0.13)';
+        for (var v = 0; v < 4; v++) {
+          var yy = r * hr + 5 + caso() * (hr - 10);
+          g.beginPath(); g.moveTo(x + sfalsa + 6, yy); g.lineTo(x + sfalsa + lung - 6, yy + (caso() - 0.5) * 5); g.stroke();
+        }
+        g.fillStyle = 'rgba(60,30,10,0.5)';
+        g.fillRect(x + sfalsa, r * hr, 2, hr);
+      }
+      g.fillStyle = 'rgba(60,30,10,0.5)';
+      g.fillRect(0, r * hr, 512, 2);
+    }
+    return texDa(c, true);
+  }
+  // perlinato bianco a doghe verticali (4 doghe ogni 40 cm)
+  function texPerlinato() {
+    var c = tela(64, 8), g = c.getContext('2d');
+    g.fillStyle = '#f5f0e4'; g.fillRect(0, 0, 64, 8);
+    for (var i = 0; i < 4; i++) {
+      g.fillStyle = '#cfc6b3'; g.fillRect(i * 16, 0, 2, 8);
+      g.fillStyle = '#ffffff'; g.fillRect(i * 16 + 2, 0, 2, 8);
+    }
+    return texDa(c, true);
+  }
+  // finestra: telaio scuro a due ante, vetri piombati a rombi, vista di sera
+  function texFinestra() {
+    var c = tela(256, 256), g = c.getContext('2d');
+    g.fillStyle = '#1f130b'; g.fillRect(0, 0, 256, 256);
+    for (var anta = 0; anta < 2; anta++) {
+      var ax = 10 + anta * 121, aw = 115;
+      g.fillStyle = '#33200f'; g.fillRect(ax, 8, aw, 240);
+      for (var j = 0; j < 3; j++) {
+        var x = ax + 11, y = 19 + j * 76, w = aw - 22, h = 66;
+        var gr = g.createLinearGradient(0, y, 0, y + h);
+        gr.addColorStop(0, '#6f8c9d'); gr.addColorStop(1, '#324a5c');
+        g.fillStyle = gr; g.fillRect(x, y, w, h);
+        g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+        g.strokeStyle = 'rgba(18,22,26,0.6)'; g.lineWidth = 1.6;
+        for (var k = -6; k < 12; k++) {
+          g.beginPath(); g.moveTo(x + k * 15.5, y); g.lineTo(x + k * 15.5 + h, y + h); g.stroke();
+          g.beginPath(); g.moveTo(x + k * 15.5, y); g.lineTo(x + k * 15.5 - h, y + h); g.stroke();
+        }
+        g.fillStyle = 'rgba(255,225,170,0.15)'; g.fillRect(x + 5, y + 4, 16, h - 8);
+        g.restore();
+      }
+    }
+    g.fillStyle = '#c9a24a'; g.fillRect(124, 118, 6, 20); // maniglia d'ottone
+    return texDa(c);
+  }
+  // porta a due ante verso il pergolato: legno scuro, vetri con tendina
+  function texPorta() {
+    var c = tela(128, 256), g = c.getContext('2d');
+    g.fillStyle = '#2a1a11'; g.fillRect(0, 0, 128, 256);
+    for (var a = 0; a < 2; a++) {
+      var x = 10 + a * 58;
+      g.fillStyle = '#efe7d3'; g.fillRect(x, 14, 50, 120);
+      g.strokeStyle = 'rgba(150,135,105,0.6)'; g.lineWidth = 2;
+      for (var k = 1; k < 5; k++) { g.beginPath(); g.moveTo(x + k * 10, 14); g.lineTo(x + k * 10, 134); g.stroke(); }
+      g.fillStyle = '#3c2618'; g.fillRect(x + 4, 150, 42, 92);
+      g.strokeStyle = '#1c110a'; g.strokeRect(x + 4, 150, 42, 92);
+    }
+    return texDa(c);
+  }
+  // quattro macchie di pietra a vista, ognuna in un quarto della tela
+  function texPietre() {
+    var c = tela(1024, 512), g = c.getContext('2d');
+    var grigi = ['#9a968c', '#7f7c76', '#aaa497', '#6c6b69', '#b3ab9a', '#8b8478', '#a09a8f', '#5f6064'];
+    // ogni forma è una catena di cerchi [x, y, raggio] dentro una cella 512x256
+    var forme = [
+      [[70, 196, 30], [118, 186, 40], [170, 172, 46], [226, 150, 40], [282, 138, 46], [338, 112, 56], [398, 92, 62], [448, 84, 44], [300, 170, 26]],
+      [[200, 130, 62], [262, 120, 74], [330, 136, 60], [236, 172, 44]],
+      [[230, 70, 46], [262, 118, 62], [246, 176, 56], [296, 190, 40], [214, 126, 40]],
+      [[96, 150, 52], [160, 128, 64], [236, 142, 52], [300, 116, 66], [372, 124, 58], [424, 150, 42], [200, 96, 34]]
+    ];
+    forme.forEach(function (f, k) {
+      var ox = (k % 2) * 512, oy = k < 2 ? 0 : 256;
+      g.save();
+      g.translate(ox, oy);
+      var via = new Path2D();
+      f.forEach(function (o) { via.moveTo(o[0] + o[2], o[1]); via.arc(o[0], o[1], o[2], 0, Math.PI * 2); });
+      // bordo di intonaco che gira attorno alle pietre
+      g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = '#f7e2ad'; g.stroke(via);
+      g.clip(via);
+      g.fillStyle = '#45423e'; g.fillRect(0, 0, 512, 256);
+      for (var r = 0; r < 9; r++) {
+        var y = r * 30, x = -30 + (r % 2) * 22;
+        while (x < 512) {
+          var w = 40 + caso() * 44, h = 24 + caso() * 6;
+          g.fillStyle = grigi[Math.floor(caso() * grigi.length)];
+          g.beginPath();
+          g.moveTo(x + 2 + caso() * 4, y + 2 + caso() * 3);
+          g.lineTo(x + w - 2 - caso() * 4, y + 2 + caso() * 3);
+          g.lineTo(x + w - 2 - caso() * 4, y + h - caso() * 3);
+          g.lineTo(x + 2 + caso() * 4, y + h - caso() * 3);
+          g.closePath(); g.fill();
+          x += w;
+        }
+      }
+      // ombra sul bordo: le pietre stanno un po' incassate
+      g.lineWidth = 9; g.strokeStyle = 'rgba(20,14,8,0.45)'; g.stroke(via);
+      g.restore();
+    });
+    return texDa(c);
+  }
+  // alone caldo di una lampada (si somma al colore sotto)
+  function texAlone() {
+    var c = tela(128, 128), g = c.getContext('2d');
+    var gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    gr.addColorStop(0, 'rgb(190,140,62)'); gr.addColorStop(0.35, 'rgb(92,62,24)'); gr.addColorStop(1, 'rgb(0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return texDa(c);
+  }
+  // disegno damascato, tono su tono, per le tovaglie
+  function texDamasco() {
+    var c = tela(256, 256), g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = 'rgba(95,75,35,0.30)'; g.fillStyle = 'rgba(95,75,35,0.20)'; g.lineWidth = 3; g.lineCap = 'round';
+    for (var j = 0; j < 4; j++) for (var i = -1; i < 4; i++) {
+      var cx = 32 + i * 64 + (j % 2) * 32, cy = 32 + j * 64;
+      for (var k = 0; k < 4; k++) {
+        g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4 + k * Math.PI / 2);
+        g.beginPath(); g.ellipse(15, 0, 12, 5, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(22, 9, 8, -Math.PI * 0.9, Math.PI * 0.3); g.stroke();
+        g.restore();
+      }
+      g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill();
+    }
+    return texDa(c);
+  }
+
+  // blocchi di pietra naturale del bancone (2 m x 1 m, si ripete in orizzontale)
+  function texBlocchi() {
+    var c = tela(512, 256), g = c.getContext('2d');
+    g.fillStyle = '#6a6458'; g.fillRect(0, 0, 512, 256);
+    var toni = ['#aba391', '#b8ae99', '#9f9786', '#c1b6a1', '#a9a190', '#b3a893', '#989082', '#bdb09a'];
+    function blocco(x, y, w, h) {
+      var r = 7;
+      g.fillStyle = toni[Math.floor(caso() * toni.length)];
+      g.beginPath();
+      g.moveTo(x + 3 + r, y + 3); g.lineTo(x + w - 3 - r, y + 3 + caso() * 2); g.quadraticCurveTo(x + w - 3, y + 3, x + w - 3, y + 3 + r);
+      g.lineTo(x + w - 3 - caso() * 2, y + h - 3 - r); g.quadraticCurveTo(x + w - 3, y + h - 3, x + w - 3 - r, y + h - 3);
+      g.lineTo(x + 3 + r, y + h - 3 - caso() * 2); g.quadraticCurveTo(x + 3, y + h - 3, x + 3, y + h - 3 - r);
+      g.lineTo(x + 3 + caso() * 2, y + 3 + r); g.quadraticCurveTo(x + 3, y + 3, x + 3 + r, y + 3);
+      g.closePath(); g.fill();
+      g.save(); g.clip();
+      for (var k = 0; k < w * h / 55; k++) {
+        g.fillStyle = caso() < 0.5 ? 'rgba(70,62,50,0.16)' : 'rgba(240,232,214,0.16)';
+        g.fillRect(x + caso() * w, y + caso() * h, 1 + caso() * 4, 1 + caso() * 3);
+      }
+      var gr = g.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, 'rgba(255,244,220,0.16)'); gr.addColorStop(0.3, 'rgba(255,244,220,0)'); gr.addColorStop(1, 'rgba(40,32,22,0.22)');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+      g.restore();
+    }
+    var y = 0;
+    [74, 98, 84].forEach(function (hr) {
+      var x = Math.floor(caso() * 80), fine = x + 512;
+      while (x < fine) {
+        var w = 70 + caso() * 110;
+        if (fine - x - w < 70) w = fine - x;
+        var parti = (hr > 80 && caso() < 0.35) ? 2 : 1;
+        for (var k = 0; k < parti; k++) {
+          blocco(x, y + k * hr / parti, w, hr / parti);
+          if (x + w > 512) blocco(x - 512, y + k * hr / parti, w, hr / parti);
+        }
+        x += w;
+      }
+      y += hr;
+    });
+    return texDa(c, true);
+  }
+  // cotto del bar: piastrelle da 30 cm (la tela copre 2,4 m)
+  function texCotto() {
+    var c = tela(512, 512), g = c.getContext('2d');
+    var toni = ['#c08a4e', '#b98045', '#c99658', '#b0773f', '#c48f55', '#bb8449', '#cc9a60', '#b67c43'];
+    g.fillStyle = '#8a6d4a'; g.fillRect(0, 0, 512, 512);
+    for (var j = 0; j < 8; j++) for (var i = 0; i < 8; i++) {
+      g.fillStyle = toni[Math.floor(caso() * toni.length)];
+      g.fillRect(i * 64 + 2, j * 64 + 2, 60, 60);
+      for (var k = 0; k < 6; k++) {
+        g.fillStyle = 'rgba(' + (caso() < 0.5 ? '95,52,20' : '240,198,140') + ',0.10)';
+        g.beginPath(); g.arc(i * 64 + 10 + caso() * 44, j * 64 + 10 + caso() * 44, 3 + caso() * 9, 0, 6.3); g.fill();
+      }
+    }
+    return texDa(c, true);
+  }
+  // quattro quadri con la cornice, uno per quarto di tela
+  function texQuadri() {
+    var c = tela(512, 512), g = c.getContext('2d');
+    function quadro(k, cornice, filo, disegno) {
+      var ox = (k % 2) * 256, oy = k < 2 ? 0 : 256;
+      g.save(); g.translate(ox, oy);
+      g.fillStyle = cornice; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = filo; g.fillRect(12, 12, 232, 232);
+      g.fillStyle = '#f4efe2'; g.fillRect(18, 18, 220, 220);
+      g.beginPath(); g.rect(30, 30, 196, 196); g.clip();
+      g.translate(30, 30);
+      disegno();
+      // pennellate
+      for (var i = 0; i < 90; i++) {
+        g.fillStyle = caso() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)';
+        g.fillRect(caso() * 196, caso() * 196, 6 + caso() * 16, 2 + caso() * 3);
+      }
+      g.restore();
+    }
+    function cielo(a, b) { var gr = g.createLinearGradient(0, 0, 0, 120); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 196, 196); }
+    function macchia(x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
+    // 0: casa gialla tra gli alberi
+    quadro(0, '#e9e2d2', '#c9bfa8', function () {
+      cielo('#5f9fd0', '#d6e8f2');
+      macchia(40, 30, 18, '#fff'); macchia(62, 34, 14, '#fff'); macchia(140, 22, 16, '#fff'); macchia(160, 28, 12, '#f4f8fb');
+      g.fillStyle = '#6f9a45'; g.fillRect(0, 128, 196, 68);
+      g.fillStyle = '#b9a988'; g.beginPath(); g.moveTo(60, 196); g.lineTo(96, 132); g.lineTo(112, 132); g.lineTo(130, 196); g.fill();
+      g.fillStyle = '#e8c63f'; g.fillRect(70, 78, 82, 56);
+      g.fillStyle = '#9a4a2c'; g.beginPath(); g.moveTo(62, 80); g.lineTo(111, 52); g.lineTo(160, 80); g.fill();
+      g.fillStyle = '#5b3a22'; [80, 104, 128].forEach(function (x) { g.fillRect(x, 92, 12, 16); });
+      macchia(34, 100, 30, '#2f6b33'); macchia(22, 124, 22, '#3d7d3c'); macchia(172, 104, 26, '#356f35'); macchia(182, 84, 16, '#2c6230');
+    });
+    // 1: colline con i filari
+    quadro(1, '#3a2416', '#b8923a', function () {
+      cielo('#f0d9a8', '#f6ecd2');
+      g.fillStyle = '#8fa66a'; g.beginPath(); g.moveTo(0, 90); g.quadraticCurveTo(60, 50, 120, 84); g.quadraticCurveTo(160, 100, 196, 70); g.lineTo(196, 196); g.lineTo(0, 196); g.fill();
+      g.fillStyle = '#6d8a48'; g.beginPath(); g.moveTo(0, 126); g.quadraticCurveTo(90, 84, 196, 120); g.lineTo(196, 196); g.lineTo(0, 196); g.fill();
+      g.strokeStyle = '#3f5a2a'; g.lineWidth = 3;
+      for (var i = 0; i < 9; i++) { g.beginPath(); g.moveTo(98, 110); g.lineTo(-60 + i * 40, 200); g.stroke(); }
+      g.fillStyle = '#d9c9a0'; g.fillRect(132, 60, 22, 16); g.fillStyle = '#a3482a'; g.fillRect(130, 56, 26, 6);
+      macchia(122, 70, 9, '#2f5a2a');
+    });
+    // 2: natura morta con bottiglia
+    quadro(2, '#b8923a', '#8a6a22', function () {
+      g.fillStyle = '#3a2a22'; g.fillRect(0, 0, 196, 196);
+      g.fillStyle = '#7a4f2c'; g.fillRect(0, 130, 196, 66);
+      g.fillStyle = '#1f3a22'; g.fillRect(60, 60, 34, 84); g.fillRect(70, 24, 14, 40);
+      g.fillStyle = '#e9e0c8'; g.fillRect(62, 92, 30, 28);
+      macchia(126, 136, 20, '#d98a2a'); macchia(152, 144, 16, '#b3302a'); macchia(108, 150, 12, '#c9b23a');
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(64, 62, 5, 70);
+    });
+    // 3: tramonto sul mare con i cipressi
+    quadro(3, '#2a180e', '#5a3a24', function () {
+      cielo('#e98a3a', '#f6d08a');
+      macchia(120, 86, 22, '#fff1c0');
+      g.fillStyle = '#3f6f8f'; g.fillRect(0, 104, 196, 34);
+      g.fillStyle = 'rgba(255,230,170,0.5)'; g.fillRect(100, 108, 40, 4); g.fillRect(108, 118, 26, 3);
+      g.fillStyle = '#5d6b3a'; g.fillRect(0, 136, 196, 60);
+      g.fillStyle = '#1f3320';
+      [[30, 60, 12], [52, 82, 9], [168, 70, 11]].forEach(function (q) { g.beginPath(); g.ellipse(q[0], q[1] + 40, q[2], 52, 0, 0, 6.3); g.fill(); });
+    });
+    return texDa(c);
+  }
+  // lavagna con il gesso, per il cavalletto all'ingresso
+  function texLavagna() {
+    var c = tela(256, 384), g = c.getContext('2d');
+    g.fillStyle = '#a57645'; g.fillRect(0, 0, 256, 384);
+    g.fillStyle = '#1c1e1d'; g.fillRect(14, 14, 228, 356);
+    g.fillStyle = 'rgba(255,255,255,0.04)';
+    for (var i = 0; i < 40; i++) g.fillRect(14 + caso() * 200, 14 + caso() * 340, 20 + caso() * 40, 3);
+    g.textAlign = 'center';
+    g.fillStyle = '#ff7f8c'; g.font = 'bold 40px Georgia, "Times New Roman", serif'; g.fillText('OGGI', 128, 70);
+    g.strokeStyle = '#7fd6e0'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 86); g.quadraticCurveTo(128, 100, 196, 86); g.stroke();
+    g.font = 'italic 26px Georgia, "Times New Roman", serif';
+    [['Vino bianco', '#f4f1e6'], ['Vino rosso', '#ffb0b8'], ['Spritz', '#ffc266'], ['Tagliere', '#f4f1e6'], ['Dolce di casa', '#9be0e8']].forEach(function (r, k) {
+      g.fillStyle = r[1]; g.fillText(r[0], 128, 136 + k * 46);
+    });
+    return texDa(c);
+  }
+  // fiamma dietro il vetro della stufa
+  function texFiamma() {
+    var c = tela(64, 96), g = c.getContext('2d');
+    g.fillStyle = '#1c0e08'; g.fillRect(0, 0, 64, 96);
+    var gr = g.createRadialGradient(32, 74, 2, 32, 64, 44);
+    gr.addColorStop(0, '#fff3b8'); gr.addColorStop(0.22, '#ffb84a'); gr.addColorStop(0.55, '#c9481a'); gr.addColorStop(1, 'rgba(60,15,5,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 96);
+    [[22, 66, 7, 20], [34, 58, 8, 28], [44, 68, 6, 18], [28, 72, 6, 14]].forEach(function (q) {
+      g.fillStyle = 'rgba(255,226,130,0.75)'; g.beginPath(); g.ellipse(q[0], q[1], q[2], q[3], 0, 0, 6.3); g.fill();
+    });
+    g.fillStyle = '#2a1a12'; g.fillRect(0, 86, 64, 10);
+    return texDa(c);
+  }
+
+  var tAlone = texAlone();
+  var matParquet = new THREE.MeshPhongMaterial({ map: texParquet(), specular: 0x3a2c1c, shininess: 34 }); // laminato lucido
+  var matCotto = new THREE.MeshPhongMaterial({ map: texCotto(), specular: 0x241a10, shininess: 14 });
+  var matPerlinato = lambert(0xffffff, { map: texPerlinato(), emissive: 0x3a3832 });
+  var matFinestra = new THREE.MeshBasicMaterial({ map: texFinestra() });
+  var matPorta = lambert(0xffffff, { map: texPorta() });
+  var matPietre = lambert(0xffffff, { map: texPietre(), alphaTest: 0.5 });
+  var matAlone = new THREE.MeshBasicMaterial({ map: tAlone, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+  var matBlocchi = lambert(0xffffff, { map: texBlocchi(), emissive: 0x1e160c });
+  var matQuadri = lambert(0xffffff, { map: texQuadri(), emissive: 0x2c2822 });
+  var matLavagna = lambert(0xffffff, { map: texLavagna(), emissive: 0x242424 });
+  var matFiamma = new THREE.MeshBasicMaterial({ map: texFiamma() });
+  var matFoglie = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // legno verniciato, acciaio, smalto: colore dai vertici, ma con il riflesso
+  var matLucido = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x5a4a3a, shininess: 46 });
+  var matVetro = new THREE.MeshPhongMaterial({ color: 0xdcebe6, transparent: true, opacity: 0.2, specular: 0xffffff, shininess: 90, depthWrite: false, side: THREE.DoubleSide });
+  // materiali delle pareti alte, nell'ordine degli indici usati dai pezzi
+  var MAT_PARETE = [matVC, matLuce, matPerlinato, matFinestra, matPietre, matAlone, matPorta, matQuadri];
+  // materiali degli arredi fissi
+  var MAT_FISSI = [matVC, matLuce, matBlocchi, matVetro, matQuadri, matLavagna, matFoglie, matFiamma, matAlone, matLucido];
+
+  // =====================================================================
+  // 5. PAVIMENTI
+  // =====================================================================
+  function pavimento(x, y, w, h, mat, quota, tex) {
+    var g = new THREE.PlaneGeometry(w, h);
+    if (tex) {
+      // UV in metri reali: la texture copre 2,4 m
+      var uv = g.attributes.uv;
+      for (var i = 0; i < uv.count; i++) {
+        uv.setXY(i, (x + uv.getX(i) * w) / 2.4, (y + (1 - uv.getY(i)) * h) / 2.4);
+      }
+    }
+    var m = new THREE.Mesh(g, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x + w / 2, quota, y + h / 2);
+    m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+
+  var matPietra = lambert(0xb9ad98);
+  var matEsterno = lambert(0x80766a);
+
+  // terreno attorno, dello stesso colore dello sfondo, con le sole ombre
+  pavimento(-40, -40, 94, 97, new THREE.MeshBasicMaterial({ color: SFONDO }), -0.02);
+  pavimento(-6, -8, 28, 32, new THREE.ShadowMaterial({ opacity: 0.22 }), -0.01);
+  // tutto l'edificio in parquet, poi i disimpegni in pietra chiara
+  pavimento(EDIFICIO.x, EDIFICIO.y, EDIFICIO.w, EDIFICIO.h, matParquet, 0, true);
+  rooms.forEach(function (r) { if (r[4] === 'dist') pavimento(r[0], r[1], r[2], r[3], matPietra, 0.004); });
+  // il bar e l'ingresso sono in cotto, come nelle foto
+  [[8.0, 6.2, 5.45, 4.15], [10.9, 5.9, 1.15, 0.3], [8.3, 10.35, 2.2, 0.5], [11.35, 10.35, 2.0, 0.5], [13.45, 7.6, 0.65, 1.4]]
+    .forEach(function (r) { pavimento(r[0], r[1], r[2], r[3], matCotto, 0.005, true); });
+  // pergolato e scala d'ingresso
+  blocco(0, -3.5, 8.6, 3.5, -0.02, 0.03, matEsterno, false);
+  blocchi([[0.3, -3.3, 0.4, 0.4], [2.8, -3.3, 0.4, 0.4], [5.6, -3.3, 0.4, 0.4], [8.1, -3.3, 0.4, 0.4]], 0.03, 1.1, lambert(0x5d4430));
+  blocco(14.1, 7.3, 3.6, 2.0, -0.02, 0.06, matEsterno, false);
+  blocco(15.3, 7.3, 2.4, 2.0, -0.02, 0.03, lambert(0x6f665b), false);
+
+  // =====================================================================
+  // 6. MURI BASSI: griglia a 5 cm, poi rettangoli fusi
+  //    tipi: 1 muro, 2 vuoto (sala o apertura), 3 locale di servizio
+  //    Fino a 1,10 m c'è il perlinato bianco con il corrimano di legno scuro.
+  // =====================================================================
+  var PASSO = 0.05;
+  var NX = Math.round(EDIFICIO.w / PASSO), NY = Math.round(EDIFICIO.h / PASSO);
+  var griglia = new Uint8Array(NX * NY).fill(1);
+  function riempi(x, y, w, h, tipo) {
+    var i0 = Math.max(0, Math.round(x / PASSO)), i1 = Math.min(NX, Math.round((x + w) / PASSO));
+    var j0 = Math.max(0, Math.round(y / PASSO)), j1 = Math.min(NY, Math.round((y + h) / PASSO));
+    for (var j = j0; j < j1; j++) for (var i = i0; i < i1; i++) griglia[j * NX + i] = tipo;
+  }
+  rooms.forEach(function (r) { riempi(r[0], r[1], r[2], r[3], (r[4] === 'serv' || r[4] === 'wc') ? 3 : 2); });
+  ops.forEach(function (a) { riempi(a[0], a[1], a[2], a[3], 2); });
+  // le porte verso i locali di servizio restano chiuse (muro basso pieno)
+  [[5.0, 0, 1.6, 0.5], [3.9, 1.0, 0.4, 0.97], [3.9, 4.6, 0.4, 0.8], [1.9, 7.5, 0.1, 0.7], [1.9, 9.1, 0.1, 0.7], [6.1, 5.95, 0.8, 0.25], [5.9, 8.4, 0.15, 0.7]]
+    .forEach(function (a) { riempi(a[0], a[1], a[2], a[3], 1); });
+
+  function rettangoli(tipo) {
+    var visto = new Uint8Array(NX * NY), out = [];
+    for (var j = 0; j < NY; j++) {
+      for (var i = 0; i < NX; i++) {
+        if (visto[j * NX + i] || griglia[j * NX + i] !== tipo) continue;
+        var w = 1;
+        while (i + w < NX && !visto[j * NX + i + w] && griglia[j * NX + i + w] === tipo) w++;
+        var h = 1, ok = true;
+        while (j + h < NY && ok) {
+          for (var k = 0; k < w; k++) {
+            if (visto[(j + h) * NX + i + k] || griglia[(j + h) * NX + i + k] !== tipo) { ok = false; break; }
+          }
+          if (ok) h++;
+        }
+        for (var jj = j; jj < j + h; jj++) for (var ii = i; ii < i + w; ii++) visto[jj * NX + ii] = 1;
+        out.push([i * PASSO, j * PASSO, w * PASSO, h * PASSO]);
+      }
+    }
+    return out;
+  }
+
+  var H_MURO = 1.1;  // altezza del perlinato: i muri verso chi guarda si fermano qui
+  var H = 2.4;       // altezza delle pareti di fondo, con l'intonaco giallo
+
+  // tutti i muri bassi in una sola geometria, con le doghe in metri veri
+  function geoMuri(rects, y0, y1) {
+    var pos = [], uv = [];
+    function faccia(P, ua, ub) {
+      var U = [ua, ub, ub, ua], V = [0, 0, 1, 1];
+      [0, 1, 2, 0, 2, 3].forEach(function (i) { pos.push(P[i][0], P[i][1], P[i][2]); uv.push(U[i], V[i]); });
+    }
+    rects.forEach(function (r) {
+      var x0 = r[0], x1 = r[0] + r[2], z0 = r[1], z1 = r[1] + r[3], k = 0.4;
+      faccia([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], x0 / k, x1 / k);
+      faccia([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], x1 / k, x0 / k);
+      faccia([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], z1 / k, z0 / k);
+      faccia([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], z0 / k, z1 / k);
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  }
+  var muri = rettangoli(1);
+  var meshMuri = new THREE.Mesh(geoMuri(muri, 0, H_MURO - 0.05), matPerlinato);
+  meshMuri.castShadow = true; meshMuri.receiveShadow = true;
+  scene.add(meshMuri);
+  // corrimano di legno scuro sopra il perlinato
+  var C_LEGNO_SCURO = 0x3a2416;
+  blocchi(muri.map(function (r) { return [r[0] - 0.012, r[1] - 0.012, r[2] + 0.024, r[3] + 0.024]; }), H_MURO - 0.05, H_MURO, lambert(0x5c3d27), false);
+  // locali di servizio: blocchi chiusi e neutri
+  blocchi(rettangoli(3), 0, H_MURO - 0.04, lambert(0x9a8f80));
+
+  // ante delle porte, aperte (quella verso il pergolato è disegnata nella parete della sala interna)
+  var matLegnoMedio = lambert(0x5a3a24);
+  doors.slice(1).forEach(function (d) {
+    var lung = Math.hypot(d[2] - d[0], d[3] - d[1]);
+    var m = new THREE.Mesh(new THREE.BoxGeometry(lung, 1.0, 0.05), matLegnoMedio);
+    m.position.set((d[0] + d[2]) / 2, 0.5, (d[1] + d[3]) / 2);
+    m.rotation.y = -Math.atan2(d[3] - d[1], d[2] - d[0]);
+    m.castShadow = true;
+    scene.add(m);
+  });
+
+  // =====================================================================
+  // 7. PARETI ALTE DELLE SALE
+  //    Ogni parete è un foglio rivolto verso la sala, con tutto quello che ci sta
+  //    appeso. Si vede solo quando la camera la guarda dal lato della sala:
+  //    così le pareti davanti spariscono da sole, come in una casa delle bambole.
+  // =====================================================================
+  var COLP = {
+    giallo: 0xe3ae48, gialloChiaro: 0xf1cf85, crema: 0xece2c8, davanzale: 0xf6f1e4,
+    ferro: 0x1a1816, verde: 0x22331f, scuro: 0x191712, ambra: 0x5a4a1c, etichetta: 0xe9e0c8, capsula: 0x8f1f3f, oro: 0xb8923a
+  };
+  var pareti = [], pozze = [];
+  // da (ax, az) a (bx, bz) in pianta; (nx, nz) punta dentro la sala
+  function parete(ax, az, bx, bz, nx, nz, stile) {
+    var len = Math.hypot(bx - ax, bz - az);
+    var p = { ox: ax, oz: az, dx: (bx - ax) / len, dz: (bz - az) / len, nx: nx, nz: nz, len: len, stile: stile, fori: [], pezzi: [] };
+    pareti.push(p);
+    return p;
+  }
+  // u lungo la parete, v in altezza, w verso la sala
+  function P3(p, u, v, w) { return [p.ox + p.dx * u + p.nx * w, v, p.oz + p.dz * u + p.nz * w]; }
+  // verso: 'n' guarda la sala, 'u+' e 'u-' lungo la parete, 'su' verso l'alto
+  function quadP(p, L, verso, m, c, uvs) {
+    var W = L.map(function (q) { return P3(p, q[0], q[1], q[2]); });
+    uvs = (uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]).slice();
+    var ax = W[1][0] - W[0][0], ay = W[1][1] - W[0][1], az = W[1][2] - W[0][2];
+    var bx = W[2][0] - W[0][0], by = W[2][1] - W[0][1], bz = W[2][2] - W[0][2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    var d = verso === 'su' ? ny : verso === 'u+' ? nx * p.dx + nz * p.dz : verso === 'u-' ? -(nx * p.dx + nz * p.dz) : nx * p.nx + nz * p.nz;
+    if (d < 0) { W.reverse(); uvs.reverse(); }
+    return quad(W, m, c, uvs);
+  }
+  function boxP(p, u0, u1, v0, v1, w0, w1, m, c) {
+    var a = P3(p, u0, v0, w0), b = P3(p, u1, v1, w1);
+    return { g: new THREE.BoxGeometry(Math.abs(b[0] - a[0]), v1 - v0, Math.abs(b[2] - a[2])), m: m, c: c, x: (a[0] + b[0]) / 2, y: (v0 + v1) / 2, z: (a[2] + b[2]) / 2 };
+  }
+  function ciP(p, u, w, r1, r2, h, v, m, c, lati) {
+    var q = P3(p, u, v, w);
+    var g = new THREE.CylinderGeometry(r1, r2, h, lati || 6, 1, true);
+    return { g: g, m: m, c: c, x: q[0], y: v + h / 2, z: q[2] };
+  }
+  function foro(p, u0, u1, v0, v1, tipo, prof) { p.fori.push({ u0: u0, u1: u1, v0: v0, v1: v1, tipo: tipo, prof: prof }); }
+
+  // una striscia verticale di parete, secondo lo stile della sala
+  function colonna(p, ua, ub, va, vb) {
+    if (ub - ua < 0.005 || vb - va < 0.005) return;
+    function intonaco(v0, v1, c) { p.pezzi.push(quadP(p, [[ua, v0, 0], [ub, v0, 0], [ub, v1, 0], [ua, v1, 0]], 'n', 0, c)); }
+    if (p.stile !== 'alta') { intonaco(va, vb, p.stile === 'bar' ? COLP.crema : COLP.giallo); return; }
+    // perlinato alto fino a 1,85 m, cornice scura, poi giallo
+    var hb = 1.85, hr = 1.93;
+    if (va < hb) {
+      var vt = Math.min(vb, hb);
+      p.pezzi.push(quadP(p, [[ua, va, 0], [ub, va, 0], [ub, vt, 0], [ua, vt, 0]], 'n', 2, 0xffffff,
+        [[ua / 0.4, 0], [ub / 0.4, 0], [ub / 0.4, 1], [ua / 0.4, 1]]));
+    }
+    if (va < hr && vb > hb) p.pezzi.push(boxP(p, ua, ub, Math.max(va, hb), Math.min(vb, hr), 0, 0.035, 0, C_LEGNO_SCURO));
+    if (vb > hr) intonaco(Math.max(va, hr), vb, COLP.giallo);
+  }
+  function chiudiParete(p) {
+    var u = 0;
+    p.fori.sort(function (a, b) { return a.u0 - b.u0; }).forEach(function (f) {
+      var vb = Math.max(f.v0, H_MURO), d = f.prof;
+      colonna(p, u, f.u0, H_MURO, H);
+      colonna(p, f.u0, f.u1, H_MURO, vb);
+      colonna(p, f.u0, f.u1, f.v1, H);
+      // spalle del vano, nello spessore del muro
+      var cs = f.tipo === 'fin' ? COLP.gialloChiaro : (p.stile === 'bar' ? COLP.crema : COLP.gialloChiaro);
+      p.pezzi.push(quadP(p, [[f.u0, vb, 0], [f.u0, vb, -d], [f.u0, f.v1, -d], [f.u0, f.v1, 0]], 'u+', 0, cs));
+      p.pezzi.push(quadP(p, [[f.u1, vb, 0], [f.u1, vb, -d], [f.u1, f.v1, -d], [f.u1, f.v1, 0]], 'u-', 0, cs));
+      if (f.tipo === 'fin') {
+        // nicchia profonda, davanzale bianco, vetri a riquadri in fondo
+        p.pezzi.push(quadP(p, [[f.u0 - 0.04, vb + 0.012, 0.07], [f.u1 + 0.04, vb + 0.012, 0.07], [f.u1 + 0.04, vb + 0.012, -d * 0.62], [f.u0 - 0.04, vb + 0.012, -d * 0.62]], 'su', 0, COLP.davanzale));
+        p.pezzi.push(quadP(p, [[f.u0 - 0.04, vb - 0.03, 0.07], [f.u1 + 0.04, vb - 0.03, 0.07], [f.u1 + 0.04, vb + 0.012, 0.07], [f.u0 - 0.04, vb + 0.012, 0.07]], 'n', 0, COLP.davanzale));
+        p.pezzi.push(quadP(p, [[f.u0, vb, -d * 0.62], [f.u1, vb, -d * 0.62], [f.u1, f.v1, -d * 0.62], [f.u0, f.v1, -d * 0.62]], 'n', 3, 0xffffff));
+      } else if (f.tipo === 'porta') {
+        // architrave di legno scuro sopra il passaggio
+        p.pezzi.push(boxP(p, Math.max(0, f.u0 - 0.15), Math.min(p.len, f.u1 + 0.15), f.v1, f.v1 + 0.16, -0.02, 0.05, 0, C_LEGNO_SCURO));
+      } else if (f.tipo === 'portone') {
+        p.pezzi.push(quadP(p, [[f.u0, 0, -0.3], [f.u1, 0, -0.3], [f.u1, f.v1, -0.3], [f.u0, f.v1, -0.3]], 'n', 6, 0xffffff));
+        // la porta sta in una fascia gialla che taglia il perlinato
+        [[f.u0 - 0.22, f.u0], [f.u1, f.u1 + 0.22]].forEach(function (s) {
+          p.pezzi.push(quadP(p, [[s[0], 0, 0.04], [s[1], 0, 0.04], [s[1], 1.94, 0.04], [s[0], 1.94, 0.04]], 'n', 0, COLP.giallo));
+        });
+      }
+      u = f.u1;
+    });
+    colonna(p, u, p.len, H_MURO, H);
+    // in alto: cornice scura e, sulle pareti lunghe delle sale, le teste delle travi del soffitto
+    p.pezzi.push(boxP(p, 0, p.len, H - 0.07, H, 0, 0.05, 0, C_LEGNO_SCURO));
+    if (p.stile !== 'bar' && p.nx !== 0 && p.len > 2) {
+      for (var ut = 0.6; ut < p.len - 0.3; ut += 1.3) p.pezzi.push(boxP(p, ut - 0.07, ut + 0.07, H - 0.21, H - 0.07, 0, 0.4, 0, C_LEGNO_SCURO));
+    }
+    p.mesh = new THREE.Mesh(unisci(p.pezzi), MAT_PARETE);
+    p.mesh.receiveShadow = true;
+    scene.add(p.mesh);
+  }
+  function aggiornaPareti() {
+    var cx = camera.position.x, cz = camera.position.z;
+    pareti.forEach(function (p) {
+      var v = (cx - p.ox) * p.nx + (cz - p.oz) * p.nz > 0.25;
+      p.mesh.visible = v;
+      if (p.extra) p.extra.forEach(function (m) { m.visible = v; });
+    });
+  }
+
+  // ---- arredi da parete
+  // macchia di pietra a vista incassata nell'intonaco (cella 0-3 della texture)
+  function pietra(p, u, v, w, h, cella, specchio) {
+    var u0 = (cella % 2) * 0.5, v0 = cella < 2 ? 0.5 : 0, a = specchio ? u0 + 0.5 : u0, b = specchio ? u0 : u0 + 0.5;
+    p.pezzi.push(quadP(p, [[u - w / 2, v - h / 2, 0.012], [u + w / 2, v - h / 2, 0.012], [u + w / 2, v + h / 2, 0.012], [u - w / 2, v + h / 2, 0.012]], 'n', 4, 0xffffff,
+      [[a, v0], [b, v0], [b, v0 + 0.5], [a, v0 + 0.5]]));
+  }
+  // applique: paralume chiaro acceso e il suo alone sul muro e sul pavimento
+  function applique(p, u, v) {
+    p.pezzi.push(boxP(p, u - 0.1, u + 0.1, v, v + 0.24, 0, 0.09, 1, 0xffe9ad));
+    var ru = 0.95, rv = 0.85, cv = v + 0.1;
+    var u0 = Math.max(0, u - ru), u1 = Math.min(p.len, u + ru), v0 = Math.max(H_MURO, cv - rv), v1 = Math.min(H, cv + rv);
+    function U(x) { return (x - (u - ru)) / (2 * ru); }
+    function V(y) { return (y - (cv - rv)) / (2 * rv); }
+    p.pezzi.push(quadP(p, [[u0, v0, 0.04], [u1, v0, 0.04], [u1, v1, 0.04], [u0, v1, 0.04]], 'n', 5, 0xffffff,
+      [[U(u0), V(v0)], [U(u1), V(v0)], [U(u1), V(v1)], [U(u0), V(v1)]]));
+    var q = P3(p, u, 0, 0.95);
+    pozze.push([q[0], q[2]]);
+  }
+  // ---- bottiglie e bicchieri: sagome tornite, disegnate a istanze (pochi disegni anche con centinaia di pezzi)
+  var LATI = piccolo ? 5 : 7;
+  function tornio(punti, lati) {
+    return new THREE.LatheGeometry(punti.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), lati || LATI);
+  }
+  // nella geometria il colore dei vertici dice solo la parte: rosso vetro, verde etichetta, blu capsula
+  function geoBott(vetro, et, cap) {
+    return unisci([
+      { g: tornio(vetro), m: 0, c: 0xff0000 },
+      { g: tornio(cap), m: 0, c: 0x0000ff },
+      { g: new THREE.CylinderGeometry(et[0], et[0], et[2] - et[1], LATI, 1, true), m: 0, c: 0x00ff00, y: (et[1] + et[2]) / 2 },
+      { g: new THREE.CylinderGeometry(et[0] + 0.0007, et[0] + 0.0007, 0.012, LATI, 1, true), m: 0, c: 0x0000ff, y: et[1] + 0.018 }
+    ]);
+  }
+  var FORME = {
+    // bordolese: spalle alte, collo dritto
+    b0: geoBott([[0, 0], [0.033, 0], [0.037, 0.008], [0.037, 0.185], [0.031, 0.212], [0.015, 0.232], [0.0128, 0.25]],
+      [0.0384, 0.045, 0.14], [[0.0138, 0.245], [0.0138, 0.298], [0.0146, 0.3], [0, 0.302]]),
+    // spumante e borgognotta: larga, spalle lunghe, stagnola fino a metà collo
+    b1: geoBott([[0, 0], [0.038, 0], [0.043, 0.01], [0.043, 0.13], [0.036, 0.185], [0.02, 0.23], [0.016, 0.25]],
+      [0.0444, 0.04, 0.115], [[0.0185, 0.228], [0.0152, 0.265], [0.0152, 0.3], [0.018, 0.303], [0.018, 0.318], [0, 0.32]]),
+    // liquore: tozza, tappo grosso
+    b2: geoBott([[0, 0], [0.036, 0], [0.04, 0.008], [0.04, 0.15], [0.034, 0.175], [0.017, 0.19], [0.015, 0.225]],
+      [0.0414, 0.04, 0.125], [[0.0185, 0.222], [0.0185, 0.255], [0, 0.257]]),
+    calice: tornio([[0.03, 0], [0.028, 0.004], [0.004, 0.01], [0.004, 0.085], [0.022, 0.1], [0.036, 0.13], [0.037, 0.155], [0.03, 0.19]]),
+    tumbler: tornio([[0, 0.003], [0.027, 0.003], [0.027, 0], [0.034, 0.09]])
+  };
+  // [vetro, etichetta, capsula, forma]
+  var TIPI = [
+    [0x1c2a16, 0xf1ead6, 0x7a1830, 0],  // 0 rosso, capsula bordeaux
+    [0x15130f, 0xf5f2ea, 0x141414, 0],  // 1 rosso, tutto scuro
+    [0x8a8f3a, 0xf3efe0, 0xc9a53a, 0],  // 2 bianco, vetro chiaro
+    [0x1b2b17, 0xe8b923, 0xd9a91f, 1],  // 3 spumante, etichetta gialla
+    [0x24160f, 0xe7722a, 0xe0672a, 1],  // 4 spumante, arancione
+    [0x3d3a14, 0xece4cf, 0x2c4a2c, 1],  // 5 borgognotta
+    [0xa9a55a, 0xffffff, 0x9aa0a6, 0],  // 6 bianco, capsula argento
+    [0x8a4a12, 0xf0e6c8, 0x1a1a1a, 2],  // 7 whisky
+    [0xcfe3e0, 0x2f6f8f, 0xc0c4c8, 2],  // 8 gin
+    [0x2a1508, 0xb3202a, 0xc9a53a, 2],  // 9 amaro
+    [0x1f6b3a, 0xf3efe0, 0x1f1f1f, 0],  // 10 liquore verde
+    [0xb3261e, 0xf5f0e0, 0x24408f, 0],  // 11 bitter rosso
+    [0xe6ecec, 0xc22a2a, 0xd8d8d8, 0],  // 12 vodka
+    [0xf2f0ea, 0x8a5a2a, 0x141414, 2],  // 13 bottiglia bianca
+    [0x2a4fa0, 0xe8e8e8, 0xc0c4c8, 2],  // 14 bottiglia blu
+    [0xc9861e, 0x1a1a1a, 0xc9a53a, 2]   // 15 ambrato, etichetta nera
+  ];
+  var VINI = [0, 1, 2, 3, 4, 5, 6], LIQUORI = [7, 8, 9, 10, 11, 12, 13, 14, 15, 7, 9, 11];
+  function aCaso(lista) { return lista[Math.floor(caso() * lista.length)]; }
+
+  var matBott = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x8c8c82, shininess: 70 });
+  matBott.onBeforeCompile = function (sh) {
+    sh.vertexShader = 'attribute vec3 aEt;\nattribute vec3 aCap;\n' + sh.vertexShader.replace('#include <color_vertex>',
+      'vColor = color.r * instanceColor + color.g * aEt + color.b * aCap;');
+  };
+  var matBicchieri = new THREE.MeshPhongMaterial({ color: 0xe8f2ef, transparent: true, opacity: 0.4, specular: 0xffffff, shininess: 100, depthWrite: false, side: THREE.DoubleSide });
+
+  var istanze = {};
+  // dove: 'fissi' (sempre visibile) oppure la parete a cui il pezzo è appeso (sparisce con lei)
+  function metti(dove, forma, x, y, z, o) {
+    var k = (dove === 'fissi' ? 'f' : 'p' + pareti.indexOf(dove)) + forma;
+    var gr = istanze[k] || (istanze[k] = { dove: dove, forma: forma, lista: [] });
+    o = o || {};
+    gr.lista.push({ x: x, y: y, z: z, rx: o.rx || 0, ry: o.ry || 0, rz: o.rz || 0, s: o.s || 1, sy: o.sy || o.s || 1, tipo: o.tipo || 0 });
+  }
+  function bott(dove, tipo, x, y, z, o) { o = o || {}; o.tipo = tipo; metti(dove, 'b' + TIPI[tipo][3], x, y, z, o); }
+  // su una parete (vera o finta): u lungo, w verso la sala, v in altezza
+  function bottP(p, tipo, u, w, v, o, dove) { var q = P3(p, u, v, w); bott(dove || p, tipo, q[0], v, q[2], o); }
+  function geoIstanza(base) {
+    var g = new THREE.BufferGeometry();
+    ['position', 'normal', 'uv', 'color'].forEach(function (a) { if (base.attributes[a]) g.setAttribute(a, base.attributes[a]); });
+    if (base.index) g.setIndex(base.index);
+    return g;
+  }
+  var m4i = new THREE.Matrix4(), qi = new THREE.Quaternion(), ei = new THREE.Euler(), si = new THREE.Vector3(), pi3 = new THREE.Vector3();
+  var nBottiglie = 0;
+  function costruisciIstanze() {
+    Object.keys(istanze).forEach(function (k) {
+      var gr = istanze[k], eBott = gr.forma.charAt(0) === 'b', n = gr.lista.length;
+      var g = geoIstanza(FORME[gr.forma]);
+      var im = new THREE.InstancedMesh(g, eBott ? matBott : matBicchieri, n);
+      var aEt = new Float32Array(n * 3), aCap = new Float32Array(n * 3);
+      gr.lista.forEach(function (b, i) {
+        ei.set(b.rx, b.ry, b.rz); qi.setFromEuler(ei); pi3.set(b.x, b.y, b.z); si.set(b.s, b.sy, b.s);
+        m4i.compose(pi3, qi, si); im.setMatrixAt(i, m4i);
+        if (eBott) {
+          var t = TIPI[b.tipo];
+          colTmp.set(t[0]); im.setColorAt(i, colTmp);
+          colTmp.set(t[1]); aEt[i * 3] = colTmp.r; aEt[i * 3 + 1] = colTmp.g; aEt[i * 3 + 2] = colTmp.b;
+          colTmp.set(t[2]); aCap[i * 3] = colTmp.r; aCap[i * 3 + 1] = colTmp.g; aCap[i * 3 + 2] = colTmp.b;
+        }
+      });
+      if (eBott) {
+        g.setAttribute('aEt', new THREE.InstancedBufferAttribute(aEt, 3));
+        g.setAttribute('aCap', new THREE.InstancedBufferAttribute(aCap, 3));
+        nBottiglie += n;
+      }
+      im.frustumCulled = false;
+      scene.add(im);
+      if (gr.dove !== 'fissi') (gr.dove.extra = gr.dove.extra || []).push(im);
+    });
+  }
+
+  // scaffale di ferro nero appeso al muro, con le bottiglie sui ripiani
+  function scaffaleFerro(p, u0, u1, v0, v1, ripiani) {
+    var prof = 0.24, s = 0.025;
+    [u0, u1 - s].forEach(function (u) {
+      p.pezzi.push(boxP(p, u, u + s, v0, v1, prof - s, prof, 0, COLP.ferro));
+      p.pezzi.push(boxP(p, u, u + s, v0, v1, 0, s, 0, COLP.ferro));
+      p.pezzi.push(boxP(p, u, u + s, v1 - s, v1, 0, prof, 0, COLP.ferro));
+    });
+    p.pezzi.push(boxP(p, u0, u1, v1 - s, v1, prof - s, prof, 0, COLP.ferro));
+    ripiani.forEach(function (q) {
+      p.pezzi.push(boxP(p, u0, u1, q, q + 0.022, 0, prof, 0, COLP.ferro));
+      // gruppetti della stessa etichetta e qualche vuoto, come su uno scaffale vero
+      var tipo = aCaso(VINI);
+      for (var u = u0 + 0.085; u < u1 - 0.065; u += 0.098) {
+        var r = caso();
+        if (r < 0.13) { tipo = aCaso(VINI); continue; }
+        if (r < 0.4) tipo = aCaso(VINI);
+        bottP(p, tipo, u, prof / 2 + 0.03, q + 0.022);
+      }
+    });
+    // una bottiglia in piedi sopra il telaio
+    if (caso() < 0.7) bottP(p, caso() < 0.5 ? 3 : 4, u0 + 0.15 + caso() * (u1 - u0 - 0.3), prof / 2, v1);
+  }
+  // quadro appeso (cella 0-3 della tela dei quadri)
+  function quadro(p, u, v, w, h, cella) {
+    var u0 = (cella % 2) * 0.5, v0 = cella < 2 ? 0.5 : 0;
+    p.pezzi.push(boxP(p, u - w / 2, u + w / 2, v - h / 2, v + h / 2, 0, 0.028, 0, 0x2a180e));
+    p.pezzi.push(quadP(p, [[u - w / 2, v - h / 2, 0.032], [u + w / 2, v - h / 2, 0.032], [u + w / 2, v + h / 2, 0.032], [u - w / 2, v + h / 2, 0.032]], 'n', 7, 0xffffff,
+      [[u0, v0], [u0 + 0.5, v0], [u0 + 0.5, v0 + 0.5], [u0, v0 + 0.5]]));
+  }
+  // retrobar: fondo illuminato giallo, montanti e mensole di legno scuro, striscia di luce sotto ogni mensola
+  function retrobar(p, u0, u1, campate, mensole, v1, riempi) {
+    var prof = 0.21, C = 0x2a170e, v0 = mensole[0] - 0.06;
+    mensole.forEach(function (q, i) {
+      var su = i + 1 < mensole.length ? mensole[i + 1] : v1, meta = q + (su - q) * 0.45;
+      p.pezzi.push(quadP(p, [[u0, q, 0.012], [u1, q, 0.012], [u1, meta, 0.012], [u0, meta, 0.012]], 'n', 1, 0xe6e0b4));
+      p.pezzi.push(quadP(p, [[u0, meta, 0.012], [u1, meta, 0.012], [u1, su, 0.012], [u0, su, 0.012]], 'n', 1, 0xf2e47e));
+      p.pezzi.push(boxP(p, u0, u1, q - 0.035, q, 0, prof, 0, C));
+      if (i) p.pezzi.push(boxP(p, u0, u1, q - 0.05, q - 0.035, 0.02, 0.05, 1, 0xfff6c4));
+    });
+    p.pezzi.push(boxP(p, u0, u1, v1 - 0.016, v1, 0.02, 0.05, 1, 0xfff6c4));
+    p.pezzi.push(boxP(p, u0 - 0.04, u1 + 0.04, v1, v1 + 0.09, 0, 0.13, 0, C));
+    for (var i = 0; i <= campate; i++) {
+      var u = u0 + i * (u1 - u0) / campate;
+      p.pezzi.push(boxP(p, u - 0.04, u + 0.04, v0, v1, 0, 0.075, 0, C));
+      if (i < campate) mensole.forEach(function (q, k) { riempi(u + 0.04, u + (u1 - u0) / campate - 0.04, q, k); });
+    }
+  }
+
+  // ---- Sala interna: perlinato alto, giallo sopra, porta del pergolato in fondo
+  var siN = parete(9.15, 0.5, 13.45, 0.5, 0, 1, 'alta');
+  foro(siN, 1.7, 2.6, 0, 2.1, 'portone', 0.45);
+  scaffaleFerro(siN, 0.12, 1.3, 1.16, 1.82, [1.16, 1.5]);
+  scaffaleFerro(siN, 3.05, 4.18, 1.16, 1.82, [1.16, 1.5]);
+  var siE = parete(13.45, 0.5, 13.45, 5.9, -1, 0, 'alta');
+  foro(siE, 1.1, 1.95, 1.12, 2.08, 'fin', 0.6);
+  applique(siE, 3.1, 2.02); applique(siE, 4.7, 2.02);
+  var siO = parete(9.15, 0.5, 9.15, 5.9, 1, 0, 'alta');
+  applique(siO, 1.5, 2.02); applique(siO, 3.9, 2.02);
+  var siS = parete(9.15, 5.9, 13.45, 5.9, 0, -1, 'alta');
+  foro(siS, 1.75, 2.9, 0, 2.05, 'porta', 0.3);
+
+  // ---- Sala grande: giallo dal perlinato in su, con le macchie di pietra a vista
+  var sgN1 = parete(4.8, 10.6, 7.6, 10.6, 0, 1, 'bassa');
+  foro(sgN1, 0.05, 0.95, 0, 2.05, 'porta', 0.25);
+  pietra(sgN1, 2.0, 1.75, 1.5, 0.8, 3); applique(sgN1, 1.15, 2.08);
+  var sgGr = parete(7.6, 10.6, 7.6, 10.85, -1, 0, 'bassa');
+  var sgN2 = parete(7.6, 10.85, 13.45, 10.85, 0, 1, 'bassa');
+  foro(sgN2, 0.7, 2.9, 0, 2.05, 'porta', 0.5);
+  foro(sgN2, 3.75, 5.75, 0, 2.05, 'porta', 0.5);
+  pietra(sgN2, 0.35, 1.72, 0.66, 0.6, 1); applique(sgN2, 3.33, 1.72);
+  var sgE = parete(13.45, 10.85, 13.45, 15.9, -1, 0, 'bassa');
+  foro(sgE, 2.75, 3.63, 1.12, 2.08, 'fin', 0.65);
+  pietra(sgE, 1.5, 1.8, 2.4, 1.0, 0); pietra(sgE, 4.38, 1.8, 1.0, 0.95, 2); applique(sgE, 0.42, 2.1);
+  var sgS = parete(7.6, 15.9, 13.45, 15.9, 0, -1, 'bassa');
+  foro(sgS, 1.0, 2.15, 1.12, 2.08, 'fin', 0.7);
+  foro(sgS, 4.4, 5.55, 1.12, 2.08, 'fin', 0.7);
+  pietra(sgS, 3.3, 1.8, 2.1, 0.95, 0, true); pietra(sgS, 0.48, 1.75, 0.8, 0.7, 1); applique(sgS, 2.5, 2.1);
+  var sgS2 = parete(4.8, 16.0, 7.6, 16.0, 0, -1, 'bassa');
+  foro(sgS2, 0.8, 2.0, 0, 2.05, 'porta', 0.6);
+  applique(sgS2, 2.4, 1.95);
+  var sgO = parete(4.8, 10.6, 4.8, 16.0, 1, 0, 'bassa');
+  foro(sgO, 1.7, 3.5, 0, 2.05, 'porta', 0.5);
+  pietra(sgO, 0.85, 1.8, 1.0, 0.95, 2, true); pietra(sgO, 4.65, 1.78, 1.35, 0.75, 3, true); applique(sgO, 3.8, 2.04);
+
+  // ---- Enoteca: perlinato alto e scaffali di ferro pieni di bottiglie sulle due pareti corte
+  var enN = parete(0.6, 10.4, 4.3, 10.4, 0, 1, 'alta');
+  var enE = parete(4.3, 10.4, 4.3, 16.0, -1, 0, 'alta');
+  foro(enE, 1.9, 3.7, 0, 2.05, 'porta', 0.5);
+  applique(enE, 1.0, 2.02); applique(enE, 4.6, 2.02);
+  var enS = parete(0.6, 16.0, 4.3, 16.0, 0, -1, 'alta');
+  var enO = parete(0.6, 10.4, 0.6, 16.0, 1, 0, 'alta');
+  foro(enO, 1.2, 2.4, 1.12, 2.08, 'fin', 0.6);
+  foro(enO, 3.5, 4.7, 1.12, 2.08, 'fin', 0.6);
+  applique(enO, 2.95, 2.02);
+  [enN, enS].forEach(function (p) {
+    [[0.22, 1.3], [1.42, 2.3], [2.42, 3.5]].forEach(function (b, i) {
+      scaffaleFerro(p, b[0], b[1], i === 1 ? 1.0 : 1.14, 1.8, i === 1 ? [1.0, 1.4] : [1.14, 1.47]);
+    });
+  });
+
+  // ---- quadri sul perlinato della sala interna e dell'enoteca
+  quadro(siO, 2.7, 1.5, 0.62, 0.5, 1); quadro(siE, 3.9, 1.5, 0.5, 0.5, 2);
+  quadro(enE, 0.5, 1.5, 0.5, 0.5, 3); quadro(enE, 5.1, 1.5, 0.5, 0.5, 1); quadro(enO, 0.6, 1.5, 0.5, 0.5, 2); quadro(enO, 5.15, 1.5, 0.5, 0.5, 0);
+
+  // ---- Bar: intonaco chiaro. A nord le mensole dei liquori, a ovest (dietro al bancone) quelle dei bicchieri
+  var baE = parete(13.45, 6.2, 13.45, 10.35, -1, 0, 'bar');
+  foro(baE, 1.4, 2.8, 0, 2.05, 'porta', 0.65);
+  applique(baE, 3.45, 2.0);
+  var baN = parete(8.0, 6.2, 13.45, 6.2, 0, 1, 'bar');
+  foro(baN, 2.9, 4.05, 0, 2.05, 'porta', 0.3);
+  quadro(baN, 4.5, 1.62, 0.52, 0.46, 0);
+  retrobar(baN, 0.12, 2.76, 3, [1.2, 1.53, 1.86], 2.24, function (ua, ub, q) {
+    var tipo = aCaso(LIQUORI);
+    for (var u = ua + 0.06; u < ub - 0.04; u += 0.094) {
+      var r = caso();
+      if (r < 0.1) continue;
+      if (r < 0.75) tipo = aCaso(LIQUORI);
+      bottP(baN, tipo, u, 0.115, q, { sy: 0.88 + caso() * 0.3 });
+    }
+  });
+  var baO = parete(8.0, 6.2, 8.0, 10.35, 1, 0, 'bar');
+  foro(baO, 0.5, 1.4, 0, 2.05, 'porta', 0.3);
+  retrobar(baO, 1.66, 3.66, 2, [1.62, 1.94], 2.27, function (ua, ub, q, k) {
+    for (var u = ua + 0.05; u < ub - 0.03; u += 0.082) {
+      var a = P3(baO, u, q, 0.07), b = P3(baO, u, q, 0.15);
+      if (k === 0) {
+        // calici appesi a testa in giù sotto la mensola, bicchieri in fila sopra
+        metti(baO, 'calice', b[0], q - 0.036, b[2], { rz: Math.PI });
+        metti(baO, 'tumbler', a[0], q, a[2]); metti(baO, 'tumbler', b[0], q, b[2]);
+      } else {
+        metti(baO, u < (ua + ub) / 2 ? 'calice' : 'tumbler', a[0], q, a[2]);
+        metti(baO, 'tumbler', b[0], q, b[2]);
+      }
+    }
+  });
+
+  pareti.forEach(chiudiParete);
+
+  // aloni caldi sul pavimento, sotto le applique
+  if (pozze.length) {
+    var meshPozze = new THREE.Mesh(unisci(pozze.map(function (q) {
+      var r = 0.95;
+      return quad([[q[0] - r, 0.012, q[1] + r], [q[0] + r, 0.012, q[1] + r], [q[0] + r, 0.012, q[1] - r], [q[0] - r, 0.012, q[1] - r]], 0);
+    })), new THREE.MeshBasicMaterial({ map: tAlone, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5 }));
+    scene.add(meshPozze);
+  }
+
+  // =====================================================================
+  // 8. BAR, ENOTECA, STUFA, LAMPADARI (arredi fissi in una sola geometria)
+  // =====================================================================
+  var fissi = [];
+  var C_BANCO = 0x3a2114, C_PIANO = 0x4a2416, C_ACCIAIO = 0xb9bcc0, C_OTTONE = 0xb8923a, C_NERO = 0x161514;
+  // un lato finto: serve per usare gli stessi aiuti delle pareti (u lungo, v in alto, w in fuori)
+  function lato(ax, az, bx, bz, nx, nz) {
+    var len = Math.hypot(bx - ax, bz - az);
+    return { ox: ax, oz: az, dx: (bx - ax) / len, dz: (bz - az) / len, nx: nx, nz: nz, len: len };
+  }
+  function girato(g, ry, rx, rz) { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); return g; }
+  // una cella della tela dei quadri su un rettangolo dritto
+  function uvCella(g, cella) {
+    var u0 = (cella % 2) * 0.5, v0 = cella < 2 ? 0.5 : 0, uv = g.attributes.uv;
+    for (var i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);
+    return g;
+  }
+
+  // ------------------------------------------------------------------
+  // BANCONE A "L" (come nella foto, guardando dall'ingresso):
+  // il tratto lungo ha il fronte in blocchi di pietra e il piano di legno scuro,
+  // il tratto corto verso la sala interna è la vetrina di vetro.
+  // ------------------------------------------------------------------
+  fissi.push(sc(0.6, 0.96, 3.2, 9.2, 0, 8.3, 0, C_BANCO));                    // corpo: x 8,9-9,5  z 6,7-9,9
+  fissi.push(sc(0.7, 0.06, 3.3, 9.23, 0.96, 8.33, 9, C_PIANO));               // piano con lo sbalzo verso la sala
+  fissi.push(sc(0.5, 0.012, 3.1, 9.2, 0.45, 8.3, 0, 0x2a180e));
+  var Y_BANCO = 1.02;
+  var bE = lato(9.5, 7.3, 9.5, 9.9, 1, 0);   // fronte verso la sala
+  var bS = lato(8.9, 9.9, 9.5, 9.9, 0, 1);   // testata verso la sala grande
+  [bE, bS].forEach(function (l, k) {
+    var ua = k * 1.37;
+    fissi.push(quadP(l, [[0, 0, 0.006], [l.len, 0, 0.006], [l.len, 0.9, 0.006], [0, 0.9, 0.006]], 'n', 2, 0xffffff,
+      [[ua, 0.04], [ua + l.len / 2, 0.04], [ua + l.len / 2, 0.96], [ua, 0.96]]));
+    // la luce calda scende da sotto il piano: una pozza ogni mezzo metro
+    for (var u = 0.3; u < l.len + 0.01; u += 0.5) {
+      fissi.push(quadP(l, [[u - 0.3, 0.25, 0.012], [u + 0.3, 0.25, 0.012], [u + 0.3, 0.9, 0.012], [u - 0.3, 0.9, 0.012]], 'n', 8, 0xffffff,
+        [[0.08, 0.04], [0.92, 0.04], [0.92, 0.5], [0.08, 0.5]]));
+    }
+    // filo di luce alla base e il suo riflesso sul pavimento
+    fissi.push(boxP(l, 0, l.len, 0, 0.028, 0, 0.014, 1, 0xffc468));
+    fissi.push(quadP(l, [[-0.1, 0.014, 0], [l.len + 0.1, 0.014, 0], [l.len + 0.1, 0.014, 0.55], [-0.1, 0.014, 0.55]], 'su', 8, 0xffffff,
+      [[0.18, 0.5], [0.82, 0.5], [0.82, 0.96], [0.18, 0.96]]));
+    // modanatura di legno sotto il piano
+    fissi.push(boxP(l, -0.03, l.len + 0.03, 0.9, 0.96, 0, 0.05, 9, 0x3a1c11));
+  });
+
+  // vetrina: zoccolo di legno, montanti scuri, vetri su tre lati e sul piano, luce dentro
+  (function () {
+    var x0 = 9.5, x1 = 11.1, z0 = 6.7, z1 = 7.3, xc = 10.3, zc = 7.0;
+    fissi.push(sc(1.6, 0.3, 0.6, xc, 0, zc, 9, C_BANCO));
+    fissi.push(sc(1.54, 0.012, 0.54, xc, 0.3, zc, 0, 0xe9dfc4));
+    fissi.push(sc(1.54, 0.012, 0.46, xc, 0.64, zc, 0, 0xc4d2cc));
+    [[x0 + 0.02, z0 + 0.02], [x1 - 0.02, z0 + 0.02], [x0 + 0.02, z1 - 0.02], [x1 - 0.02, z1 - 0.02], [xc, z1 - 0.02], [xc, z0 + 0.02]].forEach(function (q) {
+      fissi.push(sc(0.04, 0.69, 0.04, q[0], 0.3, q[1], 9, C_PIANO));
+    });
+    fissi.push(sc(1.6, 0.035, 0.05, xc, 0.985, z0 + 0.025, 9, C_PIANO), sc(1.6, 0.035, 0.05, xc, 0.985, z1 - 0.025, 9, C_PIANO),
+      sc(0.05, 0.035, 0.6, x1 - 0.025, 0.985, zc, 9, C_PIANO));
+    fissi.push(sc(1.52, 0.014, 0.02, xc, 0.965, z0 + 0.06, 1, 0xfff0c0));
+    fissi.push(sc(1.6, 0.68, 0.008, xc, 0.3, z1 - 0.012, 3), sc(1.6, 0.68, 0.008, xc, 0.3, z0 + 0.012, 3),
+      sc(0.008, 0.68, 0.6, x1 - 0.012, 0.3, zc, 3), sc(1.6, 0.008, 0.6, xc, 1.012, zc, 3));
+    // dentro: spumanti in piedi sul fondo, vini sul ripiano, due bottiglie coricate
+    for (var x = x0 + 0.14; x < x1 - 0.1; x += 0.105) {
+      if (Math.abs(x - xc) < 0.06) continue;
+      bott('fissi', caso() < 0.6 ? 3 : 4, x, 0.312, zc + 0.11);
+      if (caso() < 0.8) bott('fissi', aCaso([5, 3, 2]), x + 0.05, 0.312, zc - 0.1);
+      if (caso() < 0.85) bott('fissi', aCaso([2, 6, 0, 1]), x, 0.652, zc + 0.02);
+    }
+    // sul piano di vetro: un calice, i menù, la cassa
+    metti('fissi', 'calice', 10.55, 1.02, 7.05); metti('fissi', 'calice', 10.66, 1.02, 6.95);
+    fissi.push(sc(0.2, 0.012, 0.28, 10.9, 1.02, 7.0, 0, 0xf2ecdc), sc(0.2, 0.012, 0.28, 10.88, 1.032, 7.02, 0, 0x7a1830));
+    fissi.push(sc(0.16, 0.02, 0.2, 9.82, 1.02, 6.92, 0, C_NERO), sc(0.03, 0.2, 0.03, 9.82, 1.04, 6.9, 0, C_NERO));
+    fissi.push({ g: girato(new THREE.BoxGeometry(0.4, 0.27, 0.025), 0.25, -0.15), m: 0, c: C_NERO, x: 9.82, y: 1.33, z: 6.9 });
+  })();
+
+  // sul bancone: colonna della birra con due spine e vaschetta, secchiello, bottiglie, calici
+  fissi.push(ci(0.034, 0.045, 0.3, 9.2, Y_BANCO, 7.75, 9, C_ACCIAIO, 10), sc(0.07, 0.06, 0.3, 9.2, Y_BANCO + 0.3, 7.75, 9, C_ACCIAIO),
+    sc(0.24, 0.014, 0.36, 9.1, Y_BANCO, 7.75, 9, 0x8d9094));
+  [-0.09, 0.09].forEach(function (d) {
+    fissi.push(sc(0.07, 0.022, 0.022, 9.14, Y_BANCO + 0.31, 7.75 + d, 9, C_ACCIAIO), sc(0.02, 0.05, 0.02, 9.11, Y_BANCO + 0.262, 7.75 + d, 9, C_ACCIAIO),
+      ci(0.013, 0.009, 0.11, 9.15, Y_BANCO + 0.36, 7.75 + d, 0, C_NERO, 6));
+  });
+  fissi.push(ci(0.085, 0.07, 0.17, 9.1, Y_BANCO, 8.32, 0, C_NERO, 10));
+  bott('fissi', 3, 9.11, Y_BANCO + 0.03, 8.32, { rz: 0.22 });
+  [[9.36, 8.42, 3], [9.3, 8.53, 0], [9.38, 8.62, 4], [9.05, 9.0, 2]].forEach(function (q) { bott('fissi', q[2], q[0], Y_BANCO, q[1]); });
+  [[9.4, 8.05], [9.33, 8.14], [9.42, 8.2], [9.1, 8.7]].forEach(function (q) { metti('fissi', 'calice', q[0], Y_BANCO, q[1]); });
+  // quadretto appoggiato sul bancone, girato verso la sala
+  fissi.push({ g: girato(new THREE.BoxGeometry(0.36, 0.28, 0.02), Math.PI / 2, -0.24), m: 0, c: 0xf3eee0, x: 9.33, y: Y_BANCO + 0.14, z: 8.95 });
+  fissi.push({ g: girato(uvCella(new THREE.PlaneGeometry(0.34, 0.26), 0), Math.PI / 2, -0.24), m: 4, c: 0xffffff, x: 9.343, y: Y_BANCO + 0.141, z: 8.95 });
+  // ciclamini in fondo al bancone
+  function ciclamino(x, y, z, fiore) {
+    fissi.push(ci(0.055, 0.042, 0.075, x, y, z, 0, 0xbdb6a6, 8));
+    var foglie = new THREE.IcosahedronGeometry(0.082, 0); foglie.scale(1, 0.62, 1);
+    fissi.push({ g: foglie, m: 0, c: 0x2c5a2a, x: x, y: y + 0.105, z: z });
+    for (var i = 0; i < 6; i++) {
+      var a = i * 1.05 + caso();
+      fissi.push(ci(0.017, 0.004, 0.04, x + Math.cos(a) * 0.04, y + 0.15 + caso() * 0.025, z + Math.sin(a) * 0.04, 0, fiore, 5));
+    }
+  }
+  ciclamino(9.22, Y_BANCO, 9.72, 0xe2567f); ciclamino(9.1, Y_BANCO, 9.5, 0xa5173c); ciclamino(9.33, Y_BANCO, 9.47, 0xf0a3c4);
+
+  // retrobanco contro la parete: macchina del caffè, macinino, lavello, bicchieri
+  fissi.push(sc(0.36, 0.88, 2.1, 8.18, 0, 8.85, 0, C_BANCO), sc(0.4, 0.04, 2.14, 8.2, 0.88, 8.85, 9, C_PIANO));
+  (function () {
+    var y = 0.92, zc = 8.38;
+    fissi.push(sc(0.32, 0.08, 0.74, 8.2, y, zc, 9, C_ACCIAIO), sc(0.13, 0.18, 0.74, 8.105, y + 0.08, zc, 9, 0x8a8d91),
+      sc(0.32, 0.13, 0.74, 8.2, y + 0.26, zc, 9, C_ACCIAIO), sc(0.3, 0.012, 0.7, 8.2, y + 0.08, zc, 0, 0x3a3a3c));
+    fissi.push(sc(0.008, 0.06, 0.62, 8.363, y + 0.3, zc, 0, 0x121212), sc(0.009, 0.014, 0.2, 8.364, y + 0.325, zc - 0.1, 1, 0xff4a30),
+      sc(0.009, 0.014, 0.08, 8.364, y + 0.325, zc + 0.16, 1, 0x4aa8ff));
+    [-0.19, 0.19].forEach(function (d) {
+      fissi.push(ci(0.032, 0.032, 0.045, 8.3, y + 0.215, zc + d, 0, 0x202022, 8), sc(0.12, 0.02, 0.022, 8.36, y + 0.2, zc + d, 0, C_NERO));
+    });
+    fissi.push(ci(0.006, 0.006, 0.16, 8.34, y + 0.1, zc - 0.34, 9, C_ACCIAIO, 5), ci(0.006, 0.006, 0.16, 8.34, y + 0.1, zc + 0.34, 9, C_ACCIAIO, 5));
+    // tazzine sopra la macchina
+    for (var z = zc - 0.3; z < zc + 0.31; z += 0.085) {
+      fissi.push(ci(0.032, 0.022, 0.045, 8.14, y + 0.39, z, 0, 0xf6f3ec, 6));
+      if (caso() < 0.7) fissi.push(ci(0.032, 0.022, 0.045, 8.24, y + 0.39, z + 0.02, 0, 0xf6f3ec, 6));
+    }
+    // macinino
+    fissi.push(sc(0.15, 0.26, 0.16, 8.2, y, 8.98, 0, 0x1a1a1b), ci(0.085, 0.05, 0.16, 8.2, y + 0.26, 8.98, 0, 0x5a4332, 8), ci(0.088, 0.088, 0.012, 8.2, y + 0.42, 8.98, 0, C_NERO, 8));
+    // lavello e rubinetto
+    fissi.push(sc(0.26, 0.006, 0.42, 8.2, y, 9.36, 9, C_ACCIAIO), sc(0.2, 0.004, 0.3, 8.2, y + 0.006, 9.36, 0, 0x55585c),
+      ci(0.01, 0.01, 0.2, 8.07, y, 9.36, 9, C_ACCIAIO, 5), sc(0.1, 0.016, 0.016, 8.12, y + 0.19, 9.36, 9, C_ACCIAIO));
+    for (var zb = 9.62; zb < 9.86; zb += 0.075) { metti('fissi', 'tumbler', 8.12, y, zb); metti('fissi', 'tumbler', 8.2, y, zb); metti('fissi', 'calice', 8.29, y, zb); }
+    bott('fissi', 10, 8.3, y, 9.16); bott('fissi', 8, 8.1, y, 9.12);
+  })();
+
+  // armadio dei vini accanto alla porta della sala interna: legno scuro, ante di vetro con i filetti d'ottone
+  (function () {
+    var a = lato(13.43, 6.32, 13.43, 7.52, -1, 0), L = a.len, P = 0.46, C = 0x3b2012;
+    function b(u0, u1, v0, v1, w0, w1, m, c) { fissi.push(boxP(a, u0, u1, v0, v1, w0, w1, m, c)); }
+    b(0, L, 0, 1.92, 0, 0.03, 9, C); b(0, 0.04, 0, 1.92, 0, P, 9, C); b(L - 0.04, L, 0, 1.92, 0, P, 9, C);
+    b(-0.02, L + 0.02, 1.92, 1.99, 0, P + 0.02, 9, C); b(0, L, 0, 0.32, 0, P, 9, C);
+    [0.06, 0.12, 0.18, 0.24].forEach(function (v) { b(0.03, L - 0.03, v, v + 0.012, P, P + 0.006, 0, 0x1f110a); });
+    fissi.push(quadP(a, [[0.04, 0.34, 0.034], [L - 0.04, 0.34, 0.034], [L - 0.04, 1.9, 0.034], [0.04, 1.9, 0.034]], 'n', 1, 0xefe3c2));
+    var piani = [0.34, 0.73, 1.12, 1.51];
+    piani.forEach(function (v) { b(0.04, L - 0.04, v - 0.02, v, 0.03, P - 0.05, 1, 0xfbf3d8); });
+    // telaio delle due ante: quella larga a sinistra, quella stretta a destra
+    [[0, 0.07], [0.7, 0.82], [L - 0.07, L]].forEach(function (q) { b(q[0], q[1], 0.32, 1.92, P - 0.04, P, 9, C); });
+    b(0, L, 1.82, 1.92, P - 0.04, P, 9, C); b(0, L, 0.32, 0.4, P - 0.04, P, 9, C);
+    [0.28, 0.49, 0.975].forEach(function (u) { b(u - 0.006, u + 0.006, 0.4, 1.82, P - 0.012, P, 0, C_OTTONE); });
+    piani.slice(1).forEach(function (v) { b(0.07, 0.7, v - 0.016, v - 0.004, P - 0.012, P, 0, C_OTTONE); b(0.82, L - 0.07, v - 0.016, v - 0.004, P - 0.012, P, 0, C_OTTONE); });
+    b(0.07, 0.7, 0.4, 1.82, P - 0.022, P - 0.016, 3); b(0.82, L - 0.07, 0.4, 1.82, P - 0.022, P - 0.016, 3);
+    b(0.24, 0.56, 0.335, 0.385, P, P + 0.006, 0, C_OTTONE);
+    b(0.725, 0.74, 0.98, 1.14, P, P + 0.02, 0, C_OTTONE); b(0.78, 0.795, 0.98, 1.14, P, P + 0.02, 0, C_OTTONE);
+    // quattro ripiani pieni: spumanti in alto, poi bianchi e rossi
+    var scelte = [[1, 0, 1], [0, 1, 0, 5], [2, 6, 5, 2], [3, 4, 3, 5]];
+    piani.forEach(function (v, k) {
+      for (var u = 0.115; u < L - 0.08; u += 0.094) {
+        if (caso() > 0.06) bottP(a, aCaso(scelte[k]), u, 0.3, v, null, 'fissi');
+        if (!piccolo && caso() > 0.2) bottP(a, aCaso(scelte[k]), u + 0.047, 0.16, v, null, 'fissi');
+      }
+    });
+  })();
+
+  // a destra dell'ingresso: muretto rivestito di pietra con la mensola dei vini, e la lavagna sul cavalletto
+  (function () {
+    var m = lato(13.45, 9.08, 13.45, 10.3, -1, 0), L = m.len;
+    fissi.push(boxP(m, 0, L, 0, 0.98, 0, 0.06, 0, 0x8d8778));
+    fissi.push(quadP(m, [[0, 0, 0.064], [L, 0, 0.064], [L, 0.98, 0.064], [0, 0.98, 0.064]], 'n', 2, 0xffffff, [[0.2, 0.03], [0.2 + L / 2, 0.03], [0.2 + L / 2, 0.97], [0.2, 0.97]]));
+    fissi.push(boxP(m, -0.03, L + 0.03, 0.98, 1.03, 0, 0.27, 9, C_PIANO));
+    var tipo = 1;
+    for (var u = 0.1; u < L - 0.3; u += 0.096) {
+      if (caso() < 0.3) tipo = aCaso([0, 1, 2, 5, 1]);
+      if (caso() > 0.12) bottP(m, tipo, u, 0.14, 1.03, null, 'fissi');
+    }
+    // i menù aperti in piedi in fondo alla mensola
+    fissi.push(boxP(m, L - 0.27, L - 0.06, 1.03, 1.3, 0.1, 0.112, 0, 0xf4f0e4));
+    // lavagna
+    var x = 12.86, z = 9.72, g = new THREE.PlaneGeometry(0.5, 0.75);
+    fissi.push({ g: girato(g, -Math.PI / 2, -0.2), m: 5, c: 0xffffff, x: x, y: 0.5, z: z });
+    fissi.push({ g: girato(new THREE.BoxGeometry(0.5, 0.75, 0.02), -Math.PI / 2, -0.2), m: 0, c: 0x7a5530, x: x + 0.012, y: 0.5, z: z });
+    [-0.2, 0.2].forEach(function (d) {
+      fissi.push({ g: girato(new THREE.BoxGeometry(0.03, 0.9, 0.02), -Math.PI / 2, -0.2), m: 0, c: 0x9a6b3c, x: x + 0.03, y: 0.44, z: z + d });
+      fissi.push({ g: girato(new THREE.BoxGeometry(0.03, 0.86, 0.02), -Math.PI / 2, 0.28), m: 0, c: 0x9a6b3c, x: x + 0.24, y: 0.41, z: z + d });
+    });
+  })();
+
+  // scaffali bassi di ferro nero sulle due pareti corte dell'enoteca (quelli alti sono appesi alle pareti)
+  scaffali.forEach(function (s) {
+    var zc = s[1] + s[3] / 2;
+    [0.04, 0.5].forEach(function (q) { fissi.push(sc(s[2], 0.025, s[3], s[0] + s[2] / 2, q, zc, 0, COLP.ferro)); });
+    [-1, 1].forEach(function (b) { fissi.push(sc(s[2], 0.025, 0.025, s[0] + s[2] / 2, 0.955, zc + b * (s[3] / 2 - 0.0125), 0, COLP.ferro)); });
+    for (var i = 0; i <= 3; i++) {
+      var x = s[0] + 0.0125 + i * (s[2] - 0.025) / 3;
+      [-1, 1].forEach(function (b) { fissi.push(sc(0.025, 0.98, 0.025, x, 0, zc + b * (s[3] / 2 - 0.0125), 0, COLP.ferro)); });
+    }
+    [0.065, 0.525].forEach(function (q) {
+      var tipo = aCaso(VINI);
+      for (var x = s[0] + 0.1; x < s[0] + s[2] - 0.07; x += 0.1) {
+        var r = caso();
+        if (r < 0.1) continue;
+        if (r < 0.35) tipo = aCaso(VINI);
+        bott('fissi', tipo, x, q, zc);
+      }
+    });
+  });
+
+  // stufa a pellet: corpo nero, fianchi rosso scuro, vetro con la fiamma, canna fumaria
+  var STUFA = { x: 13.145, z: 15.58 };
+  (function () {
+    var x = STUFA.x, z = STUFA.z, xf = x - 0.275;
+    fissi.push(
+      sc(0.5, 0.03, 0.46, x, 0, z, 0, 0x0c0c0d),
+      sc(0.55, 1.06, 0.5, x, 0.03, z, 9, 0x1c1c1e),
+      sc(0.57, 1.1, 0.035, x, 0, z - 0.2675, 9, 0x7d1428),
+      sc(0.57, 1.1, 0.035, x, 0, z + 0.2675, 9, 0x7d1428),
+      sc(0.57, 0.025, 0.535, x, 1.09, z, 9, 0x2b2b2e),
+      sc(0.22, 0.006, 0.32, x - 0.08, 1.115, z, 0, 0x08080a),
+      sc(0.012, 0.035, 0.36, xf - 0.004, 0.97, z, 0, 0x050506),
+      sc(0.012, 0.46, 0.3, xf - 0.004, 0.36, z, 0, 0x0b0b0c),
+      sc(0.012, 0.012, 0.26, xf - 0.004, 0.2, z, 0, 0x050506),
+      sc(0.022, 0.13, 0.016, xf - 0.012, 0.5, z - 0.19, 9, 0x8a8a8a),
+      ci(0.05, 0.05, 1.28, x + 0.14, 1.115, z, 9, 0x141414, 10)
+    );
+    var f = lato(xf - 0.012, z - 0.11, xf - 0.012, z + 0.11, -1, 0);
+    fissi.push(quadP(f, [[0, 0.42, 0], [0.22, 0.42, 0], [0.22, 0.76, 0], [0, 0.76, 0]], 'n', 7, 0xffffff));
+    // bagliore della fiamma sul parquet
+    fissi.push(quad([[xf - 1.1, 0.012, z + 0.55], [xf, 0.012, z + 0.55], [xf, 0.012, z - 0.55], [xf - 1.1, 0.012, z - 0.55]], 8, 0xffffff, [[0, 0], [0.5, 0], [0.5, 1], [0, 1]]));
+  })();
+
+  // piante: vaso, fusto e foglie lunghe che ricadono (come la pianta dietro la stufa)
+  var fogliePos = [], foglieCol = [];
+  function pianta(x, z, alt, n, lung, vaso) {
+    fissi.push(ci(0.15, 0.11, 0.28, x, 0, z, 0, vaso || 0xa85f3a, 10), ci(0.135, 0.135, 0.012, x, 0.272, z, 0, 0x2a1d14, 10),
+      ci(0.016, 0.026, alt, x, 0.28, z, 0, 0x6b5a3a, 6));
+    for (var i = 0; i < n; i++) {
+      var a = i * 2.4 + caso(), el = 0.15 + caso() * 1.15, L = lung * (0.65 + caso() * 0.5), w = 0.022 + caso() * 0.014;
+      var by = 0.28 + alt * (0.72 + 0.28 * caso()), cx = Math.cos(a), cz = Math.sin(a), px = -cz * w, pz = cx * w;
+      var h1 = L * 0.5 * Math.cos(el), v1 = L * 0.5 * Math.sin(el), h2 = h1 + L * 0.5 * Math.cos(el * 0.35), v2 = v1 + L * 0.5 * Math.sin(el) - L * 0.3;
+      var A = [x, by, z], B = [x + cx * h1, by + v1, z + cz * h1], C = [x + cx * h2, by + v2, z + cz * h2];
+      [[A[0] - px, A[1], A[2] - pz], [A[0] + px, A[1], A[2] + pz], [B[0] + px, B[1], B[2] + pz],
+        [A[0] - px, A[1], A[2] - pz], [B[0] + px, B[1], B[2] + pz], [B[0] - px, B[1], B[2] - pz],
+        [B[0] - px, B[1], B[2] - pz], [B[0] + px, B[1], B[2] + pz], C].forEach(function (q) { fogliePos.push(q[0], q[1], q[2]); });
+      colTmp.setRGB(0.12 + caso() * 0.1, 0.36 + caso() * 0.2, 0.1 + caso() * 0.06, THREE.SRGBColorSpace);
+      for (var k = 0; k < 9; k++) foglieCol.push(colTmp.r * (k === 8 ? 1.25 : 1), colTmp.g * (k === 8 ? 1.25 : 1), colTmp.b);
+    }
+  }
+  pianta(13.2, 14.92, 0.75, piccolo ? 16 : 26, 0.62);            // accanto alla stufa
+  pianta(5.12, 15.68, 0.55, piccolo ? 14 : 22, 0.6, 0xe9e4d6);   // sala grande, vicino alla porta
+  pianta(13.17, 5.62, 0.6, piccolo ? 14 : 22, 0.55, 0xe9e4d6);   // sala interna
+  pianta(3.95, 15.35, 0.5, piccolo ? 12 : 20, 0.55);             // enoteca
+  pianta(12.75, 7.72, 0.45, piccolo ? 12 : 18, 0.5, 0x8d8778);   // ingresso del bar
+  (function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(fogliePos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(foglieCol, 3));
+    g.computeVertexNormals();
+    fissi.push({ g: g, m: 6 });
+  })();
+
+  // lampadario di ferro battuto al centro della sala interna
+  (function () {
+    var x = 11.3, z = 3.2, q = 1.98;
+    fissi.push(ci(0.012, 0.012, H - q, x, q, z, 0, COLP.ferro, 6), ci(0.05, 0.03, 0.1, x, q - 0.04, z, 0, COLP.ferro, 8),
+      ci(0.02, 0.04, 0.05, x, q + 0.1, z, 0, COLP.ferro, 8));
+    for (var i = 0; i < 6; i++) {
+      var a = i * Math.PI / 3, cx = x + Math.cos(a) * 0.38, cz = z + Math.sin(a) * 0.38;
+      // braccio a "S": scende, poi risale verso la candela
+      [[0.02, 0.2, 0.0, -0.05], [0.2, 0.38, -0.05, 0.0]].forEach(function (s) {
+        var lung = Math.hypot(s[1] - s[0], s[3] - s[2]);
+        var braccio = new THREE.BoxGeometry(lung, 0.02, 0.02);
+        braccio.rotateZ(Math.atan2(s[3] - s[2], s[1] - s[0])); braccio.rotateY(-a);
+        var r = (s[0] + s[1]) / 2;
+        fissi.push({ g: braccio, m: 0, c: COLP.ferro, x: x + Math.cos(a) * r, y: q + (s[2] + s[3]) / 2, z: z + Math.sin(a) * r });
+      });
+      fissi.push(ci(0.036, 0.02, 0.03, cx, q, cz, 0, COLP.ferro, 6), ci(0.014, 0.014, 0.09, cx, q + 0.03, cz, 0, 0xf1e6cc, 6),
+        ci(0.004, 0.02, 0.05, cx, q + 0.12, cz, 1, 0xffd27a, 6));
+    }
+  })();
+  // lampada a sospensione sopra il tavolo lungo dell'enoteca
+  fissi.push(ci(0.006, 0.006, 0.62, 2.45, 1.78, 12.9, 0, COLP.ferro, 5), ci(0.05, 0.2, 0.15, 2.45, 1.64, 12.9, 0, COLP.ferro, 12),
+    ci(0.17, 0.17, 0.01, 2.45, 1.635, 12.9, 1, 0xffdf9a, 12));
+
+  // gli arredi opachi fanno ombra; vetri e aloni di luce no
+  function ePiena(p) { return p.m !== 3 && p.m !== 8; }
+  var meshFissi = new THREE.Mesh(unisci(fissi.filter(ePiena)), MAT_FISSI);
+  meshFissi.castShadow = true; meshFissi.receiveShadow = true;
+  scene.add(meshFissi);
+  var meshVetri = new THREE.Mesh(unisci(fissi.filter(function (p) { return !ePiena(p); })), MAT_FISSI);
+  scene.add(meshVetri);
+
+  // =====================================================================
+  // 9. TAVOLI
+  // =====================================================================
+  var COL = {
+    libero: new THREE.Color(0x9c1f42),
+    sopra: new THREE.Color(0xc9375f),
+    occupato: new THREE.Color(0xb3aa9b),
+    scelto: new THREE.Color(0x12b877),
+    suggerito: new THREE.Color(0xf0a01e)
+  };
+  var CT = { legno: 0x4a2c1a, legnoChiaro: 0x5e3b23, paglia: 0xd6b26b, pagliaScura: 0xb08a48, crema: 0xf4edda, nero: 0x1b1917, luce: 0xffdb8c, carta: 0xf7f3ea };
+
+  // tovaglia che cade ai lati: piano, falde un po' aperte, orlo mosso e punte più lunghe agli angoli
+  var SEG_T = piccolo ? 4 : 6;
+  function geoTovaglia(lato, y, caduta, apre, onda) {
+    var a = lato / 2, pos = [], uv = [], seg = SEG_T;
+    [[-a, a], [a, a], [a, -a], [-a, a], [a, -a], [-a, -a]].forEach(function (q) { pos.push(q[0], y, q[1]); uv.push(q[0] / lato + 0.5, 0.5 - q[1] / lato); });
+    var C = [[-a, a], [a, a], [a, -a], [-a, -a]], N = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    for (var k = 0; k < 4; k++) {
+      var c0 = C[k], c1 = C[(k + 1) % 4], n = N[k], tx = (c1[0] - c0[0]) / lato, tz = (c1[1] - c0[1]) / lato, pt = [];
+      for (var j = 0; j <= seg; j++) {
+        var t = j / seg, x = c0[0] + (c1[0] - c0[0]) * t, z = c0[1] + (c1[1] - c0[1]) * t;
+        var d = Math.min(t, 1 - t), punta = Math.max(0, 1 - d / 0.2);
+        var fuori = apre + onda * Math.sin(3 * Math.PI * t), lungo = apre * punta * (t < 0.5 ? -1 : 1);
+        var giu = caduta * (1 + 0.32 * punta * punta + 0.05 * Math.sin(5 * Math.PI * t));
+        pt.push([x, z, x + n[0] * fuori + tx * lungo, y - giu, z + n[1] * fuori + tz * lungo, t]);
+      }
+      for (j = 0; j < seg; j++) {
+        var p0 = pt[j], p1 = pt[j + 1], vb = 1 - caduta / lato;
+        [[p0[2], p0[3], p0[4], p0[5], vb], [p1[2], p1[3], p1[4], p1[5], vb], [p1[0], y, p1[1], p1[5], 1],
+          [p0[2], p0[3], p0[4], p0[5], vb], [p1[0], y, p1[1], p1[5], 1], [p0[0], y, p0[1], p0[5], 1]].forEach(function (q) {
+          pos.push(q[0], q[1], q[2]); uv.push(q[3], q[4]);
+        });
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  }
+  function triangolo(A, B, Cc, m, c) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([A[0], A[1], A[2], B[0], B[1], B[2], Cc[0], Cc[1], Cc[2]], 3));
+    g.computeVertexNormals();
+    return { g: g, m: m, c: c };
+  }
+  // bottiglia con i colori fissi, per metterla nella geometria di un tavolo
+  function bottigliaFissa(x, y, z, tipo) {
+    var t = TIPI[tipo];
+    return [
+      { g: tornio([[0, 0], [0.033, 0], [0.037, 0.008], [0.037, 0.185], [0.031, 0.212], [0.015, 0.232], [0.0128, 0.25]]), m: 1, c: t[0], x: x, y: y, z: z },
+      { g: new THREE.CylinderGeometry(0.0384, 0.0384, 0.095, LATI, 1, true), m: 1, c: t[1], x: x, y: y + 0.0925, z: z },
+      { g: tornio([[0.0138, 0.245], [0.0138, 0.298], [0.0146, 0.3], [0, 0.302]]), m: 1, c: t[2], x: x, y: y, z: z }
+    ];
+  }
+  var GAMBA = [[0.015, 0], [0.021, 0.05], [0.017, 0.19], [0.023, 0.27], [0.02, 0.43]];
+  var Y_TAV = 0.763;
+
+  // un tavolo da due con le sue sedie, centrato nell'origine, sedie lungo l'asse x
+  // materiali: 0 tovaglia (colore dello stato), 1 tutto il resto a colori fissi, 2 lumi accesi
+  // variante: 0 lampada nera da tavolo, 1 bottiglia di vino, 2 candela
+  function geoTavolo(variante) {
+    var p = [
+      { g: geoTovaglia(0.74, Y_TAV - 0.001, 0.2, 0.022, 0.012), m: 0 },                 // tovaglia colorata
+      { g: geoTovaglia(0.725, Y_TAV - 0.006, 0.34, 0.03, 0.008), m: 1, c: CT.crema }    // sottotovaglia crema, più lunga
+    ];
+    [-1, 1].forEach(function (a) {
+      [-1, 1].forEach(function (b) { p.push(sc(0.052, 0.74, 0.052, a * 0.29, 0, b * 0.29, 1, CT.legno)); }); // gambe del tavolo
+      // tovaglietta rotonda nera con il tovagliolo sopra
+      p.push(ci(0.13, 0.13, 0.005, a * 0.2, Y_TAV, 0, 1, CT.nero, piccolo ? 10 : 14));
+      p.push(sc(0.06, 0.005, 0.17, a * 0.21, Y_TAV + 0.005, 0, 1, CT.carta));
+
+      // sedia di legno scuro: seduta impagliata, schienale a tre traverse, gambe davanti tornite
+      var xs = a * 0.58, xf = a * 0.42, xb = a * 0.755, piega = 0.11;
+      p.push(sc(0.38, 0.035, 0.38, xs, 0.415, 0, 1, CT.legno));
+      // impagliatura a quattro spicchi, un po' bombata al centro
+      var ys = 0.452, r = 0.17, cen = [xs, ys + 0.014, 0];
+      var ang = [[xs - r, ys, r], [xs + r, ys, r], [xs + r, ys, -r], [xs - r, ys, -r]];
+      for (var k = 0; k < 4; k++) p.push(triangolo(ang[k], ang[(k + 1) % 4], cen, 1, k % 2 ? CT.pagliaScura : CT.paglia));
+      [-1, 1].forEach(function (b) {
+        p.push({ g: tornio(GAMBA, 5), m: 1, c: CT.legno, x: xf, y: 0, z: b * 0.165 });
+        p.push(sc(0.034, 0.45, 0.032, xb, 0, b * 0.17, 1, CT.legno));
+        var su = new THREE.BoxGeometry(0.032, 0.5, 0.03); su.translate(0, 0.25, 0); su.rotateZ(-a * piega);
+        p.push({ g: su, m: 1, c: CT.legno, x: xb, y: 0.44, z: b * 0.17 });
+        p.push(sc(0.33, 0.018, 0.018, a * 0.588, 0.2, b * 0.168, 1, CT.legno));   // traversini ai lati
+      });
+      p.push(sc(0.018, 0.018, 0.32, xf, 0.27, 0, 1, CT.legno), sc(0.018, 0.018, 0.32, xb, 0.16, 0, 1, CT.legno));
+      [[0.56, 0.05], [0.69, 0.05], [0.83, 0.07]].forEach(function (q) {
+        var tr = new THREE.BoxGeometry(0.016, q[1], 0.32); tr.rotateZ(-a * piega);
+        p.push({ g: tr, m: 1, c: CT.legnoChiaro, x: xb + a * (q[0] - 0.44) * Math.tan(piega), y: q[0], z: 0 });
+      });
+    });
+    var zl = 0.27;
+    if (variante === 0) {
+      // lampada nera senza filo: base, stelo, paralume a campana con la luce sotto
+      p.push(ci(0.048, 0.054, 0.012, 0, Y_TAV, zl, 1, CT.nero, 10), ci(0.006, 0.006, 0.2, 0, Y_TAV + 0.012, zl, 1, CT.nero, 5),
+        ci(0.026, 0.064, 0.075, 0, Y_TAV + 0.2, zl, 1, CT.nero, 10), ci(0.026, 0.026, 0.004, 0, Y_TAV + 0.275, zl, 1, CT.nero, 10),
+        ci(0.058, 0.058, 0.006, 0, Y_TAV + 0.197, zl, 2, CT.luce, 10));
+    } else if (variante === 1) {
+      p = p.concat(bottigliaFissa(0, Y_TAV, zl, 0));
+      p.push(ci(0.02, 0.024, 0.11, 0.09, Y_TAV, zl + 0.02, 1, 0x4d5a1a, 6), ci(0.008, 0.008, 0.03, 0.09, Y_TAV + 0.11, zl + 0.02, 1, CT.nero, 5)); // l'olio
+    } else {
+      p.push(ci(0.034, 0.028, 0.055, 0, Y_TAV, zl, 1, 0xd3ddd8, 8), ci(0.005, 0.017, 0.04, 0, Y_TAV + 0.05, zl, 2, CT.luce, 6));
+    }
+    return unisci(p);
+  }
+  var geoT = [geoTavolo(0), geoTavolo(1), geoTavolo(2)];
+  var tDamasco = texDamasco();
+  var geoTocco = new THREE.BoxGeometry(1.56, 1.0, 0.82);
+  var matTocco = new THREE.MeshBasicMaterial({ visible: false });
+
+  var tavoli = [];      // tutti, anche i 4 dell'enoteca
+  var perNumero = {};
+  var bersagli = [];    // scatole invisibili per il tocco
+
+  function creaTavolo(dati, enoteca, indice) {
+    var gruppo = new THREE.Group();
+    var mat = lambert(COL.libero.getHex(), { map: tDamasco });
+    var mesh = new THREE.Mesh(geoT[enoteca ? 1 + (indice % 2) : indice % 3], [mat, matVC, matLuce]);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    gruppo.add(mesh);
+    var tocco = new THREE.Mesh(geoTocco, matTocco);
+    tocco.position.y = 0.5;
+    gruppo.add(tocco);
+    if (dati.o === 'h') gruppo.rotation.y = Math.PI / 2;
+    var casa = { x: dati.x + D / 2, z: dati.y + D / 2 };
+    gruppo.position.set(casa.x, 0, casa.z);
+    scene.add(gruppo);
+    var t = {
+      n: enoteca ? null : dati.n,
+      enoteca: !!enoteca,
+      o: dati.o,
+      sala: enoteca ? 'Enoteca' : dati.sala,
+      occupato: !enoteca && OCCUPATI.indexOf(dati.n) >= 0,
+      gruppo: gruppo,
+      mat: mat,
+      casa: casa
+    };
+    tocco.userData.tavolo = t;
+    bersagli.push(tocco);
+    tavoli.push(t);
+    if (!enoteca) perNumero[dati.n] = t;
+    return t;
+  }
+  TB.forEach(function (d, i) { creaTavolo(d, false, i); });
+  var tavoliEnoteca = EN.map(function (d, i) { return creaTavolo(d, true, i); });
+  // bicchieri sui tavoli: due sagome a istanze per tutta la sala, che seguono i tavoli quando si uniscono
+  var POSTI_BICCHIERI = [[0.14, -0.25], [0.25, -0.22], [-0.14, 0.25], [-0.25, 0.22]];
+  var imCalici = new THREE.InstancedMesh(geoIstanza(FORME.calice), matBicchieri, tavoli.length * 2);
+  var imTumbler = new THREE.InstancedMesh(geoIstanza(FORME.tumbler), matBicchieri, tavoli.length * 2);
+  imCalici.frustumCulled = imTumbler.frustumCulled = false;
+  scene.add(imCalici, imTumbler);
+  function aggiornaBicchieri() {
+    tavoli.forEach(function (t, i) {
+      var gp = t.gruppo.position, giro = t.o === 'h';
+      POSTI_BICCHIERI.forEach(function (q, k) {
+        m4i.makeTranslation(gp.x + (giro ? q[1] : q[0]), Y_TAV, gp.z + (giro ? -q[0] : q[1]));
+        (k % 2 ? imTumbler : imCalici).setMatrixAt(i * 2 + (k >> 1), m4i);
+      });
+    });
+    imCalici.instanceMatrix.needsUpdate = true;
+    imTumbler.instanceMatrix.needsUpdate = true;
+  }
+  aggiornaBicchieri();
+  costruisciIstanze();
+
+  // =====================================================================
+  // 10. ETICHETTE HTML SOPRA LA SCENA
+  // =====================================================================
+  var etichette = [];
+  function etichetta(classe, testo, pos) {
+    var el = document.createElement('div');
+    el.className = 'et ' + classe;
+    el.textContent = testo;
+    strato.appendChild(el);
+    var e = { el: el, pos: pos, visibile: true };
+    etichette.push(e);
+    return e;
+  }
+  tavoli.forEach(function (t) {
+    if (t.enoteca) return;
+    t.et = etichetta('et-num', String(t.n), t.gruppo.position);
+    t.et.quota = 0.8;
+  });
+  etichetta('et-sala', 'Sala interna', new THREE.Vector3(12.2, H_MURO, 6.05)).nomeSala = true;
+  etichetta('et-sala', 'Bar', new THREE.Vector3(11.6, 0.05, 8.4)).nomeSala = true;
+  etichetta('et-sala', 'Sala grande', new THREE.Vector3(6.2, 0.05, 13.6)).nomeSala = true;
+  etichetta('et-sala', 'Enoteca', new THREE.Vector3(2.45, 0.05, 15.0));
+  etichetta('et-sala', 'Cucina', new THREE.Vector3(6.25, H_MURO, 3.2));
+  etichetta('et-sala', 'Bagni', new THREE.Vector3(2.3, H_MURO, 8.6));
+  etichetta('et-sala', 'Ingresso', new THREE.Vector3(16.3, 0.1, 8.3));
+  etichetta('et-sala', 'Pergolato', new THREE.Vector3(4.3, 0.1, -1.7));
+  etichetta('et-nota', 'Stufa', new THREE.Vector3(14.45, 0.3, STUFA.z + 0.35)).nota = true;
+
+  var etScelta = etichetta('et-scelta', '', new THREE.Vector3());
+  etScelta.visibile = false;
+
+  var v3 = new THREE.Vector3();
+  function aggiornaEtichette() {
+    var w = scena.clientWidth, h = scena.clientHeight, numeri = [];
+    etichette.forEach(function (e) {
+      if (!e.visibile) { e.el.style.display = 'none'; return; }
+      v3.copy(e.pos);
+      if (e.quota) v3.y = e.quota;
+      v3.project(camera);
+      if (v3.z > 1 || v3.z < -1) { e.el.style.display = 'none'; return; }
+      var x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+      if (e.nota) {
+        // la nota della stufa sta fuori dal muro, ma non esce dallo schermo
+        if (!e.larga) e.larga = e.el.offsetWidth || 90;
+        if (x < 0 || x > w || y < 30 || y > h - 30) { e.el.style.display = 'none'; return; }
+        x = Math.max(e.larga / 2 + 4, Math.min(w - e.larga / 2 - 4, x));
+        // se finirebbe sopra il numero di un tavolo, lascia il posto al numero
+        var lx = x, ly = y, ll = e.larga;
+        if (numeri.some(function (n) { return Math.abs(n[0] - lx) < ll / 2 + 8 && Math.abs(n[1] - ly) < 34; })) { e.el.style.display = 'none'; return; }
+      }
+      if (e.quota) numeri.push([x, y]);
+      else if (e.nomeSala) {
+        // il nome della sala lascia il posto ai numeri dei tavoli quando ci finirebbe sopra
+        if (!e.larga) e.larga = e.el.offsetWidth || 90;
+        var coperto = numeri.some(function (n) { return Math.abs(n[0] - x) < e.larga / 2 + 10 && Math.abs(n[1] - y) < 15; });
+        if (coperto) { e.el.style.display = 'none'; return; }
+      }
+      e.el.style.display = '';
+      e.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,' + (e === etScelta ? '-135%' : '-50%') + ')';
+    });
+  }
+
+  // =====================================================================
+  // 11. CICLO DI DISEGNO (solo quando serve) E ANIMAZIONI
+  // =====================================================================
+  var daDisegnare = true, animazioni = [], inCoda = false;
+  function ridisegna() {
+    daDisegnare = true;
+    if (!inCoda) { inCoda = true; requestAnimationFrame(ciclo); }
+  }
+  function ciclo(ora) {
+    inCoda = false;
+    if (animazioni.length) {
+      animazioni = animazioni.filter(function (a) { return !a(ora); });
+      daDisegnare = true;
+    }
+    if (daDisegnare) {
+      daDisegnare = false;
+      aggiornaPareti();
+      renderer.render(scene, camera);
+      aggiornaEtichette();
+    }
+    if (animazioni.length) { inCoda = true; requestAnimationFrame(ciclo); }
+  }
+  function dolce(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+  // anima da 0 a 1 in ms millisecondi; subito se l'utente preferisce meno movimento
+  function anima(ms, passo, fine) {
+    if (MOTO_RIDOTTO || ms <= 0) { passo(1); if (fine) fine(); ridisegna(); return null; }
+    var t0 = null, fermo = false;
+    var f = function (ora) {
+      if (fermo) return true;
+      if (t0 === null) t0 = ora;
+      var k = Math.min(1, (ora - t0) / ms);
+      passo(dolce(k));
+      if (k >= 1) { if (fine) fine(); return true; }
+      return false;
+    };
+    f.ferma = function () { fermo = true; };
+    animazioni.push(f);
+    ridisegna();
+    return f;
+  }
+
+  // =====================================================================
+  // 12. VISTE DELLA CAMERA
+  // =====================================================================
+  // per ogni zona: centro, mezza larghezza e mezza profondità da inquadrare, angolo di vista 3D
+  var ZONE = {
+    tutto:   { x: 8.6, z: 8.5, mw: 6.4, md: 8.6, az: -0.42, pol: 0.82 },
+    interna: { x: 11.3, z: 3.2, mw: 3.0, md: 3.4, az: -0.5, pol: 0.8 },
+    grande:  { x: 9.3, z: 13.3, mw: 5.0, md: 3.2, az: -0.3, pol: 0.8 },
+    enoteca: { x: 2.45, z: 13.2, mw: 2.6, md: 3.4, az: 0.45, pol: 0.8 }
+  };
+  var PIANTA = { x: 7.6, z: 7.6, mw: 9.4, md: 10.6 }; // tutto l'edificio dall'alto
+  var vista = '3d', zona = 'tutto';
+
+  function distanzaPer(mw, mh) {
+    var tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    return Math.max(mh / tv, mw / (tv * camera.aspect));
+  }
+  function statoPer(nomeZona, nomeVista) {
+    var z = ZONE[nomeZona];
+    // su schermo stretto e alto l'edificio si guarda quasi di fronte, così ci sta tutto
+    if (nomeZona === 'tutto' && camera.aspect < 0.9) z = { x: 7.8, z: 8.5, mw: 7.0, md: 8.6, az: -0.22, pol: 0.82 };
+    if (nomeVista === 'alto') {
+      var p = nomeZona === 'tutto' ? PIANTA : z;
+      return { tx: p.x, tz: p.z, r: distanzaPer(p.mw + 0.6, p.md + 0.6), az: 0, pol: 0.012 };
+    }
+    // in vista inclinata la profondità si accorcia e la sala è girata
+    var c = Math.abs(Math.cos(z.az)), s = Math.abs(Math.sin(z.az));
+    var mw = z.mw * c + z.md * s + 0.5;
+    var mh = (z.md * c + z.mw * s) * Math.cos(z.pol) + 1.3;
+    return { tx: z.x, tz: z.z, r: distanzaPer(mw, mh), az: z.az, pol: z.pol };
+  }
+  var sf = new THREE.Spherical(), off = new THREE.Vector3();
+  function leggiCamera() {
+    off.copy(camera.position).sub(controls.target);
+    sf.setFromVector3(off);
+    return { tx: controls.target.x, tz: controls.target.z, r: sf.radius, az: sf.theta, pol: sf.phi };
+  }
+  function mettiCamera(c) {
+    controls.target.set(c.tx, 0, c.tz);
+    camera.position.setFromSphericalCoords(c.r, c.pol, c.az).add(controls.target);
+    camera.lookAt(controls.target);
+    controls.update();
+    ridisegna();
+  }
+  var voloCamera = null;
+  function vaiA(nomeZona, nomeVista, subito) {
+    zona = nomeZona; vista = nomeVista;
+    document.querySelectorAll('#viste .chip').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.vista === vista); });
+    var a = leggiCamera(), b = statoPer(nomeZona, nomeVista);
+    // giro più corto
+    var da = b.az - a.az;
+    while (da > Math.PI) da -= 2 * Math.PI;
+    while (da < -Math.PI) da += 2 * Math.PI;
+    if (voloCamera) voloCamera.ferma();
+    voloCamera = anima(subito ? 0 : 750, function (k) {
+      mettiCamera({
+        tx: a.tx + (b.tx - a.tx) * k, tz: a.tz + (b.tz - a.tz) * k,
+        r: a.r + (b.r - a.r) * k, az: a.az + da * k, pol: a.pol + (b.pol - a.pol) * k
+      });
+    });
+  }
+
+  // lo spostamento laterale resta dentro l'edificio
+  controls.addEventListener('change', function () {
+    var t = controls.target;
+    var x = Math.min(EDIFICIO.w, Math.max(0, t.x)), z = Math.min(EDIFICIO.h, Math.max(0, t.z));
+    if (x !== t.x || z !== t.z || t.y !== 0) {
+      camera.position.x += x - t.x; camera.position.z += z - t.z; camera.position.y -= t.y;
+      t.set(x, 0, z);
+    }
+    ridisegna();
+  });
+  controls.addEventListener('start', function () { if (voloCamera) { voloCamera.ferma(); voloCamera = null; } });
+
+  function misura() {
+    var w = scena.clientWidth, h = scena.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    ridisegna();
+  }
+  if (window.ResizeObserver) new ResizeObserver(misura).observe(scena);
+  window.addEventListener('resize', misura);
+  misura();
+  camera.position.set(8, 20, 30);
+  vaiA('tutto', '3d', true);
+
+  // =====================================================================
+  // 13. SCELTA DEL TAVOLO
+  // =====================================================================
+  var persone = Math.max(1, Math.min(20, parseInt(PAR.get('p'), 10) || 2));
+  // tavoli da due da unire: 3 persone = 2 tavoli, 5 = 3, e così via
+  function quantiTavoli() { return Math.ceil(persone/2); }
+  if (PAR.has('p')) document.querySelector('.persone').hidden = true;
+  var scelta = null;       // { tavoli: [...], enoteca: bool }
+  var sopra = [];          // tavoli sotto il puntatore (anteprima)
+  var suggeriti = [];      // tavoli proposti dopo un "non c'è posto"
+  var confermato = false;
+
+  var elTitolo = document.getElementById('scelta-titolo');
+  var elInfo = document.getElementById('scelta-info');
+  var elConferma = document.getElementById('conferma');
+  var elPannello = document.getElementById('pannello');
+  var elAvviso = document.getElementById('avviso');
+  var timerAvviso = null, timerSuggeriti = null;
+
+  function avviso(testo, tipo) {
+    clearTimeout(timerAvviso);
+    elAvviso.textContent = testo;
+    elAvviso.className = 'visibile' + (tipo ? ' ' + tipo : '');
+    timerAvviso = setTimeout(function () { elAvviso.className = tipo || ''; }, 7000);
+  }
+  function chiudiAvviso() { clearTimeout(timerAvviso); elAvviso.classList.remove('visibile'); }
+
+  function nomi(lista) { return lista.map(function (t) { return t.n; }).join('+'); }
+
+  // cerca nella fila del tavolo toccato un gruppo di "quanti" tavoli liberi vicini che lo contenga
+  function gruppoPer(t, quanti) {
+    if (quanti === 1) return [t];
+    var fila = FILE.filter(function (f) { return f.indexOf(t.n) >= 0; })[0];
+    var i = fila.indexOf(t.n);
+    // prima prova partendo dal tavolo toccato, poi scivola indietro
+    for (var inizio = i; inizio >= i - quanti + 1; inizio--) {
+      if (inizio < 0 || inizio + quanti > fila.length) continue;
+      var pezzo = fila.slice(inizio, inizio + quanti).map(function (n) { return perNumero[n]; });
+      if (pezzo.every(function (x) { return !x.occupato; })) return pezzo;
+    }
+    return null;
+  }
+  // un altro punto dove il gruppo ci sta (prima nella stessa sala)
+  function altroPosto(t, quanti) {
+    var trovati = [];
+    FILE.forEach(function (fila) {
+      for (var inizio = 0; inizio + quanti <= fila.length; inizio++) {
+        var pezzo = fila.slice(inizio, inizio + quanti).map(function (n) { return perNumero[n]; });
+        if (pezzo.every(function (x) { return !x.occupato; })) trovati.push(pezzo);
+      }
+    });
+    trovati.sort(function (a, b) { return (a[0].sala === t.sala ? 0 : 1) - (b[0].sala === t.sala ? 0 : 1); });
+    return trovati[0] || null;
+  }
+
+  function colora() {
+    tavoli.forEach(function (t) {
+      var c = COL.libero, stato = '';
+      if (t.occupato) { c = COL.occupato; stato = 'occupato'; }
+      else if (scelta && scelta.tavoli.indexOf(t) >= 0) { c = COL.scelto; stato = 'scelto'; }
+      else if (suggeriti.indexOf(t) >= 0) c = COL.suggerito;
+      else if (sopra.indexOf(t) >= 0) c = COL.sopra;
+      t.mat.color.copy(c);
+      if (t.et) t.et.el.className = 'et et-num ' + stato;
+    });
+    ridisegna();
+  }
+
+  // i tavoli scelti si avvicinano fino a toccarsi, gli altri tornano al loro posto
+  function sistemaTavoli() {
+    var mete = [];
+    tavoli.forEach(function (t) { mete.push({ t: t, x: t.casa.x, z: t.casa.z }); });
+    if (scelta && !scelta.enoteca && scelta.tavoli.length > 1) {
+      var g = scelta.tavoli, n = g.length, primo = g[0], ultimo = g[n - 1];
+      g.forEach(function (t, i) {
+        var m = mete[tavoli.indexOf(t)];
+        if (t.o === 'v') m.z = (primo.casa.z + ultimo.casa.z) / 2 + (i - (n - 1) / 2) * D;
+        else m.x = (primo.casa.x + ultimo.casa.x) / 2 + (i - (n - 1) / 2) * D;
+      });
+    }
+    var mosse = mete.filter(function (m) {
+      m.x0 = m.t.gruppo.position.x; m.z0 = m.t.gruppo.position.z;
+      return Math.abs(m.x - m.x0) > 0.001 || Math.abs(m.z - m.z0) > 0.001;
+    });
+    if (!mosse.length) return;
+    anima(450, function (k) {
+      mosse.forEach(function (m) { m.t.gruppo.position.set(m.x0 + (m.x - m.x0) * k, 0, m.z0 + (m.z - m.z0) * k); });
+      aggiornaBicchieri();
+      renderer.shadowMap.needsUpdate = true;
+    });
+  }
+
+  function aggiornaPannello() {
+    elPannello.classList.toggle('confermato', confermato);
+    if (!scelta) {
+      elTitolo.textContent = 'Tocca un tavolo libero per sceglierlo';
+      elInfo.textContent = persone <= 2
+        ? 'Ruota la sala con un dito, allarga con due.'
+        : 'Per ' + persone + ' persone uniamo ' + (quantiTavoli()) + ' tavoli vicini: tocca il primo.';
+      elConferma.textContent = 'Conferma tavolo';
+      elConferma.disabled = true;
+      etScelta.visibile = false;
+      return;
+    }
+    var g = scelta.tavoli, testo, breve;
+    if (scelta.enoteca) {
+      breve = 'Enoteca';
+      testo = 'Tavolo lungo · Enoteca · ' + persone + ' persone';
+    } else if (g.length === 1) {
+      breve = 'Tavolo ' + g[0].n;
+      testo = 'Tavolo ' + g[0].n + ' · ' + g[0].sala + ' · ' + persone + ' persone';
+    } else {
+      breve = 'Tavoli ' + nomi(g);
+      testo = 'Tavoli ' + nomi(g) + ' uniti · ' + g[0].sala + ' · ' + persone + ' persone';
+    }
+    if (confermato) {
+      elTitolo.textContent = '✓ Scelta confermata · ' + testo;
+      elInfo.textContent = (QUANDO ? QUANDO + '. ' : '') + (INCORPORATA ? 'Il tavolo è segnato nella prenotazione.' : 'Prova: nessuna prenotazione registrata.');
+      elConferma.textContent = 'Scegli un altro tavolo';
+    } else {
+      elTitolo.textContent = testo;
+      elInfo.textContent = scelta.enoteca
+        ? 'Chef experience · solo menù degustazione · max 8 persone'
+        : (QUANDO ? QUANDO + '. ' : '') + 'Tocca un altro tavolo per cambiare.';
+      elConferma.textContent = 'Conferma tavolo';
+    }
+    elConferma.disabled = false;
+    // etichetta che galleggia sopra la scelta
+    var cx = 0, cz = 0;
+    g.forEach(function (t) {
+      cx += t.casa.x; cz += t.casa.z; // il centro del gruppo non cambia quando i tavoli si uniscono
+    });
+    etScelta.pos.set(cx / g.length, 1.3, cz / g.length);
+    etScelta.el.textContent = breve;
+    etScelta.visibile = true;
+  }
+
+  function scegli(nuova) {
+    scelta = nuova;
+    confermato = false;
+    sopra = [];
+    suggeriti = [];
+    clearTimeout(timerSuggeriti);
+    colora();
+    sistemaTavoli();
+    aggiornaPannello();
+    aggiornaElenco();
+    ridisegna();
+  }
+
+  function proponi(lista) {
+    suggeriti = lista;
+    clearTimeout(timerSuggeriti);
+    timerSuggeriti = setTimeout(function () { suggeriti = []; colora(); }, 7000);
+    colora();
+  }
+
+  function toccaTavolo(t) {
+    if (confermato) confermato = false;
+    if (t.enoteca) {
+      if (persone > 8) { avviso('L\'enoteca ha un solo tavolo da 8: per ' + persone + ' persone scegli in sala grande o chiamaci.'); return; }
+      scegli({ tavoli: tavoliEnoteca, enoteca: true });
+      avviso('Chef experience · solo menù degustazione · max 8 persone', 'info');
+      return;
+    }
+    if (t.occupato) {
+      avviso('Il tavolo ' + t.n + ' è già prenotato. Scegli un tavolo color bordeaux.');
+      return;
+    }
+    // un secondo tocco sul tavolo scelto lo libera
+    if (scelta && !scelta.enoteca && scelta.tavoli.indexOf(t) >= 0) {
+      scegli(null);
+      chiudiAvviso();
+      return;
+    }
+    var quanti = quantiTavoli();
+    var g = gruppoPer(t, quanti);
+    if (g) {
+      scegli({ tavoli: g, enoteca: false, perno: t });
+      chiudiAvviso();
+      return;
+    }
+    var altro = altroPosto(t, quanti);
+    if (altro) {
+      avviso('Vicino al tavolo ' + t.n + ' non ci sono ' + quanti + ' tavoli liberi da unire per ' + persone +
+        ' persone. Prova con i tavoli ' + nomi(altro) + ' in ' + altro[0].sala + ', segnati in arancione.');
+      proponi(altro);
+    } else {
+      avviso('Per ' + persone + ' persone non ci sono abbastanza tavoli vicini liberi. Prova l\'enoteca oppure chiamaci.');
+    }
+  }
+
+  // ---- numero di persone
+  document.getElementById('persone').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    persone = +b.dataset.n;
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    chiudiAvviso();
+    if (scelta && scelta.enoteca) { confermato = false; aggiornaPannello(); ridisegna(); return; }
+    // se c'era una scelta, provo a tenerla allargandola o stringendola dallo stesso tavolo
+    var perno = scelta && scelta.perno;
+    if (perno) {
+      var g = gruppoPer(perno, quantiTavoli());
+      if (g) { scegli({ tavoli: g, enoteca: false, perno: perno }); return; }
+      scegli(null);
+      var altro = altroPosto(perno, quantiTavoli());
+      if (altro) {
+        avviso('Per ' + persone + ' persone qui non c\'è posto. Prova con i tavoli ' + nomi(altro) + ' in ' + altro[0].sala + ', segnati in arancione.');
+        proponi(altro);
+      }
+      return;
+    }
+    scegli(null);
+  });
+
+  // ---- conferma (finta)
+  elConferma.addEventListener('click', function () {
+    if (!scelta) return;
+    if (confermato) { scegli(null); return; }
+    confermato = true;
+    chiudiAvviso();
+    if (INCORPORATA) {
+      var sc = scelta;
+      parent.postMessage({ tipo: 'dvor-tavolo', enoteca: !!sc.enoteca, tavoli: sc.enoteca ? [] : sc.tavoli.map(function (x) { return x.n; }),
+        sala: sc.enoteca ? 'Enoteca' : sc.tavoli[0].sala }, '*'); // solo numeri di tavolo, nulla di riservato: la pagina controlla che arrivi dalla sua pianta
+    }
+    aggiornaPannello();
+    ridisegna();
+  });
+
+  // ---- viste
+  document.getElementById('viste').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (b) vaiA(b.dataset.vista === '3d' && vista === '3d' ? 'tutto' : zona, b.dataset.vista);
+  });
+  document.getElementById('sale').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (b) vaiA(b.dataset.sala, vista);
+  });
+
+  // ---- tocco e puntatore sulla scena
+  var raggio = new THREE.Raycaster(), punta = new THREE.Vector2();
+  function tavoloSotto(ev) {
+    var r = renderer.domElement.getBoundingClientRect();
+    punta.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    raggio.setFromCamera(punta, camera);
+    var colpi = raggio.intersectObjects(bersagli, false);
+    return colpi.length ? colpi[0].object.userData.tavolo : null;
+  }
+  var giu = null;
+  renderer.domElement.addEventListener('pointerdown', function (ev) {
+    giu = { x: ev.clientX, y: ev.clientY, t: performance.now(), id: ev.pointerId };
+  });
+  renderer.domElement.addEventListener('pointerup', function (ev) {
+    if (!giu || giu.id !== ev.pointerId) return;
+    var fermo = Math.hypot(ev.clientX - giu.x, ev.clientY - giu.y) < 8 && performance.now() - giu.t < 600;
+    giu = null;
+    if (!fermo) return;
+    var t = tavoloSotto(ev);
+    if (t) toccaTavolo(t);
+  });
+  renderer.domElement.addEventListener('pointermove', function (ev) {
+    if (ev.pointerType !== 'mouse' || ev.buttons) return;
+    var t = tavoloSotto(ev), nuovi = [];
+    if (t && t.enoteca) nuovi = tavoliEnoteca;
+    else if (t && !t.occupato) nuovi = gruppoPer(t, quantiTavoli()) || [t];
+    renderer.domElement.style.cursor = nuovi.length ? 'pointer' : (t ? 'not-allowed' : 'grab');
+    if (nuovi.length !== sopra.length || nuovi[0] !== sopra[0]) { sopra = nuovi; colora(); }
+  });
+  renderer.domElement.addEventListener('pointerleave', function () { if (sopra.length) { sopra = []; colora(); } });
+
+  // ---- elenco per tastiera e lettori di schermo
+  var elElenco = document.getElementById('elenco');
+  function aggiornaElenco() {
+    elElenco.textContent = '';
+    tavoli.filter(function (t) { return !t.enoteca; }).concat([tavoliEnoteca[0]]).forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      var mio = scelta && scelta.tavoli.indexOf(t) >= 0;
+      b.textContent = t.enoteca
+        ? 'Enoteca, tavolo lungo da 8, chef experience' + (mio ? ', scelto' : '')
+        : 'Tavolo ' + t.n + ', ' + t.sala + ', ' + (t.occupato ? 'occupato' : mio ? 'scelto' : 'libero');
+      if (t.occupato) b.disabled = true;
+      b.addEventListener('click', function () { toccaTavolo(t); });
+      elElenco.appendChild(b);
+    });
+  }
+
+  // ---- avvio
+  renderer.shadowMap.needsUpdate = true;
+  colora();
+  aggiornaPannello();
+  aggiornaElenco();
+  ridisegna();
+
+  // piccolo aggancio per le prove automatiche
+  window.__prova3d = {
+    info: function () { return { disegni: renderer.info.render.calls, triangoli: renderer.info.render.triangles, bottiglie: nBottiglie }; },
+    // per le prove: mette la camera dove serve (bersaglio, distanza, giro, inclinazione)
+    camera: function (tx, tz, r, az, pol) { mettiCamera({ tx: tx, tz: tz, r: r, az: az, pol: pol }); },
+    tocca: function (n) { toccaTavolo(n === 'enoteca' ? tavoliEnoteca[0] : perNumero[n]); },
+    // posizione sullo schermo (in pixel della pagina) del centro di un tavolo
+    punto: function (n) {
+      var t = n === 'enoteca' ? tavoliEnoteca[1] : perNumero[n];
+      var r = renderer.domElement.getBoundingClientRect();
+      var v = t.gruppo.position.clone(); v.y = 0.8; v.project(camera);
+      return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height };
+    }
+  };
+})();
+</script>
+</body>
+</html>
