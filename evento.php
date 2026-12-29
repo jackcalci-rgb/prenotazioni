@@ -125,47 +125,47 @@ $otherUrl = $found ? eventPageUrl($C, $id, $ev) . ($lang === 'it' ? '&l=en' : '&
 <?php else: ?>
 <meta name="robots" content="noindex">
 <?php endif ?>
-<meta name="theme-color" content="#13100E">
+<meta name="theme-color" content="#120E0C">
 <link rel="icon" type="image/png" href="<?= $h($site) ?>/images/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#FAF7F2;--alt:#F2EDE4;--ink:#1F1A16;--muted:#6C645B;--line:#DED6C9;--gold:#9A7B43;--fill:#1F1A16;--on-fill:#FAF7F2;
-  --serif:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--sans:"Jost","Helvetica Neue",Arial,sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#13100E;--alt:#1A1613;--ink:#EEE7DB;--muted:#ABA195;--line:#312A24;--gold:#C6A56A;--fill:#C6A56A;--on-fill:#13100E}}
+:root{--bg:#120E0C;--alt:#1C1613;--ink:#F3EDE4;--muted:#BDB1A5;--line:#33291F;--line2:#56483C;--gold:#DDBB86;--fill:#C81E1E;--fill-hi:#E23A34;--on-fill:#fff;
+  --display:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;--serif:"Cormorant Garamond","Iowan Old Style",Georgia,serif;--sans:"Newsreader",Georgia,"Times New Roman",serif;color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:300 1.0625rem/1.85 var(--sans);letter-spacing:.01em;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.8 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 16px;max-width:1180px;margin:0 auto;border-bottom:1px solid var(--line)}
 .mark{display:block;line-height:0}.mark img{height:44px;width:auto}
-.nav{display:flex;gap:1.2rem;font-size:.7rem;letter-spacing:.24em;text-transform:uppercase}
+.nav{display:flex;gap:1.4rem;font-size:.95rem}
 .nav a{text-decoration:none;color:var(--muted)}.nav a:hover{color:var(--gold)}
 main{max-width:1180px;margin:0 auto;padding:3rem 16px 4rem}
-.ev{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2.6rem;align-items:start;border:1px solid var(--gold);padding:1.6rem;box-shadow:0 24px 60px rgba(0,0,0,.08)}
+.ev{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2.6rem;align-items:start;border:1px solid color-mix(in srgb,var(--gold) 60%,transparent);border-radius:24px;padding:1.6rem;background:var(--bg)}
 .ev.noimg{grid-template-columns:1fr;max-width:760px;margin:0 auto}
-.pic img{display:block;width:100%;height:auto;background:var(--alt)}
+.pic img{display:block;width:100%;height:auto;background:var(--alt);border-radius:12px}
 /* più immagini: si scorrono col dito o con le frecce */
 .car{position:relative}
 .trk{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .trk::-webkit-scrollbar{display:none}
-.sl{flex:0 0 100%;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;background:var(--alt)}
+.sl{flex:0 0 100%;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;background:var(--alt);border-radius:12px;overflow:hidden}
 .arr{position:absolute;top:50%;transform:translateY(-50%);width:2.6rem;height:2.6rem;border-radius:50%;border:0;background:rgba(19,16,14,.55);color:#fff;font-size:1.6rem;line-height:1;cursor:pointer}
 .arr.p{left:.6rem}.arr.n{right:.6rem}.arr[hidden]{display:none}
 .dots{display:flex;gap:.5rem;justify-content:center;padding:.7rem 0 .2rem}
 .dot{width:.7rem;height:.7rem;border-radius:50%;border:1px solid var(--gold);background:transparent;padding:0;cursor:pointer}
 .dot.on{background:var(--gold)}
-.caps{display:inline-block;font-size:.76rem;letter-spacing:.24em;text-transform:uppercase;font-weight:400}
+.caps{display:inline-block;font-size:.76rem;letter-spacing:.22em;text-transform:uppercase;font-weight:500}
 .cd{margin-left:.9rem;color:var(--gold);font-size:.8rem;letter-spacing:.18em;text-transform:uppercase}
-h1{font-family:var(--serif);font-weight:300;font-size:clamp(2.1rem,4.4vw,3.2rem);line-height:1.12;margin:1rem 0 .6rem}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(2.1rem,4.4vw,3.2rem);line-height:1.05;letter-spacing:-.035em;margin:1rem 0 .7rem;text-wrap:balance}
 .dt{font-size:1.05rem;color:var(--gold);letter-spacing:.04em;margin:0 0 1.2rem}
-.lead{font-family:var(--serif);font-size:1.35rem;line-height:1.45;margin:0 0 1rem}
+.lead{font-size:1.15rem;line-height:1.6;margin:0 0 1rem}
 .desc{color:var(--muted);line-height:1.8}.desc p{margin:0 0 .9rem}
-.pr{display:inline-block;border:1px solid var(--line);padding:.3rem .8rem;margin:.4rem 0 1rem;font-size:.92rem}
+.pr{display:inline-block;border:1px solid var(--line2);border-radius:999px;padding:.3rem .9rem;margin:.4rem 0 1rem;font-size:.95rem}
 .bt{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.2rem}
-.btn{display:inline-block;padding:1rem 2.2rem;border:1px solid var(--ink);color:var(--ink);background:transparent;text-decoration:none;font:400 .68rem/1.4 var(--sans);letter-spacing:.3em;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.btn{display:inline-block;padding:.8rem 1.7rem;border:1px solid var(--line2);border-radius:999px;color:var(--ink);background:transparent;text-decoration:none;font:600 1rem/1.4 var(--sans);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 .btn.fill{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
-.btn:hover{background:var(--gold);border-color:var(--gold);color:#fff}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.fill:hover{background:var(--fill-hi);border-color:var(--fill-hi);color:#fff}
 .past{color:var(--muted);font-style:italic;margin:.6rem 0 0}
 /* evento sold out: stessa striscia rossa, senza barrare il titolo */
 .ev.so{position:relative;overflow:hidden}
@@ -187,7 +187,7 @@ footer a{text-decoration:none;border-bottom:1px solid var(--line)}
 </head>
 <body>
 <header>
-  <a class="mark" href="<?= $h($site) ?>/" aria-label="Osteria Enoteca Dvor"><picture><source srcset="<?= $h($site) ?>/images/logo-light.png" media="(prefers-color-scheme: dark)"><img src="<?= $h($site) ?>/images/logo-dark.png" width="1067" height="248" alt="Dvor"></picture></a>
+  <a class="mark" href="<?= $h($site) ?>/" aria-label="Osteria Enoteca Dvor"><img src="<?= $h($site) ?>/images/logo-light.png" width="1067" height="248" alt="Dvor"></a>
   <nav class="nav"><a class="hide" href="<?= $h($site) ?>/eventi.html"><?= $h($T['all']) ?></a><?php if ($found): ?><a href="<?= $h($otherUrl) ?>" hreflang="<?= $lang === 'it' ? 'en' : 'it' ?>"><?= $h($T['other']) ?></a><?php endif ?></nav>
 </header>
 <main>
